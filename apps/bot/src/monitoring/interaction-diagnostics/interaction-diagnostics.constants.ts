@@ -15,3 +15,16 @@ export const PING_CHECK_INTERVAL_MS = 60_000;
 
 /** 이 값(ms)을 초과하면 ping 지연 경고 */
 export const PING_WARN_THRESHOLD_MS = 1000;
+
+/** GuildMember 캐시 · presence 수신량 주기 로그 @Interval 이름 (ONYU-119) */
+export const MEMBER_CACHE_LOG_INTERVAL_NAME = 'member-cache-metrics';
+
+/** 캐시 계측 로그 간격 (ms) — 10분. 하루 144줄로 로그량을 억제하면서 일중 추이를 볼 수 있는 해상도 */
+export const MEMBER_CACHE_LOG_INTERVAL_MS = 600_000;
+
+export const MS_PER_SECOND = 1000;
+
+export const BYTES_PER_MEGABYTE = 1024 * 1024;
+
+/** presence 초당 수신량 소수 자릿수 */
+export const PRESENCE_RATE_FRACTION_DIGITS = 2;

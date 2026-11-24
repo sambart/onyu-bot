@@ -11,7 +11,7 @@
     "rootDir": "./src",
     "baseUrl": "./",
     "skipLibCheck": true,
-    "strictNullChecks": false
+    "strictNullChecks": true
   },
   "include": ["src/**/*"]
 }

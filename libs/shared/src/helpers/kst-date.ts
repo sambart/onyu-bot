@@ -44,6 +44,28 @@ export function addDaysToYyyymmdd(yyyymmdd: string, days: number): string {
   return shifted.toISOString().slice(0, DASH_DATE_LENGTH).replace(/-/g, '');
 }
 
+/**
+ * 오늘(KST) 포함 최근 `count` 일의 'YYYY-MM-DD' 를 과거 → 오늘 오름차순으로 반환한다.
+ * KST 는 DST 가 없으므로 "기준 시각 - N일(ms)" 의 KST 달력 일자가 곧 "KST 오늘 - N 달력일" 이다.
+ * @param count 반환할 일수(정확히 count 개 — 경계 포함 off-by-one 없음)
+ * @param nowMs 기준 시각 epoch ms. 생략 시 `Date.now()`
+ */
+export function getKstDashDateSeries(count: number, nowMs: number = Date.now()): string[] {
+  return Array.from({ length: count }, (_, index) =>
+    toKstIsoDate(new Date(nowMs - (count - 1 - index) * MS_PER_DAY)),
+  );
+}
+
+/**
+ * `getKstDashDateSeries` 의 YYYYMMDD 변형 — 일별 집계 테이블(`voice_daily.date` 등) · 히트맵 그리드의 날짜 격자.
+ * web 히트맵(`getKstYmdSeries`)과 api(`getKstRecentDateStrings`)가 이 함수를 공유해 셀 날짜가 갈리지 않는다.
+ * @param count 반환할 일수
+ * @param nowMs 기준 시각 epoch ms. 생략 시 `Date.now()`
+ */
+export function getKstYmdSeries(count: number, nowMs: number = Date.now()): string[] {
+  return getKstDashDateSeries(count, nowMs).map((dashDate) => dashDate.replace(/-/g, ''));
+}
+
 /** 'YYYY-MM-DD' 에 일수를 더한다(음수 = 뺄셈). */
 export function addDaysToDashDate(dashDate: string, days: number): string {
   const [year, month, day] = dashDate.split('-').map(Number);

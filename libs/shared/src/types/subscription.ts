@@ -12,11 +12,14 @@
  * (`available:false` 고정 계약, subscription 엔티티 부재로 U6~U8 선행 필요).
  */
 
-/** 플랜 티어. policy §1.1 3티어 정본과 1:1 — "sponsor"·"supporter" 등 후원 어휘 금지(D3). */
+/**
+ * 플랜 티어. policy §1.1 3티어 정본과 1:1 — "sponsor"·"supporter" 등 후원 어휘 금지(D3).
+ * 내부 코드명 `plus` = 개인 구독 `Onyu Auri`, `pro` = 서버 구독 `Onyu Server Pro` — 표시명과 분리된 식별자라 개명하지 않는다(premium-policy §1.4).
+ */
 export type PlanTier = 'free' | 'pro' | 'plus';
 
 /**
- * 플랜 적용 범위. Onyu Pro=`guild`, Onyu Plus=`user`(policy §1.1·§1.3).
+ * 플랜 적용 범위. Onyu Server Pro=`guild`, Onyu Auri=`user`(policy §1.1·§1.3).
  * entitlement(해금)와 authorization(열람 권한)이 별개 레이어라는 policy §6.1 불변 원칙을
  * 타입 수준에서 유지하기 위해, 본 타입에는 권한/스코프 개념을 일절 넣지 않는다.
  */
@@ -53,7 +56,7 @@ export type PremiumFeatureKey =
   /** U10 · F-SUB-049 — 서버 레벨 리더보드 Plus 하이라이트(이름 강조 + Plus 칩) */
   | 'personal.leaderboard.highlight';
 
-/** `PremiumFeatureKey` → { scope, requiredTier } 단일 출처. 잠금 배지가 "Plus/Pro" 중 무엇을 표시할지 이 값으로 결정한다. */
+/** `PremiumFeatureKey` → { scope, requiredTier } 단일 출처. 잠금 배지가 "Auri/Server Pro" 중 무엇을 표시할지 이 값으로 결정한다. */
 export const PREMIUM_FEATURE_CATALOG: Record<
   PremiumFeatureKey,
   { scope: PlanScope; requiredTier: 'pro' | 'plus' }
@@ -236,7 +239,7 @@ export interface PricingConfigResponse {
 
 // ── U11 무료 쿠폰 캠페인 (추가형) ──
 
-/** 쿠폰 캠페인 대상 주체. `user` → Plus(개인), `guild` → Pro(길드). DB `coupon_campaign.targetScope` 와 1:1. */
+/** 쿠폰 캠페인 대상 주체. `user` → `plus`(개인 구독 Onyu Auri), `guild` → `pro`(서버 구독 Onyu Server Pro). DB `coupon_campaign.targetScope` 와 1:1. */
 export type CouponTargetScope = PlanScope;
 
 /** 쿠폰 등록 요청 body(R1·R2 공통). `confirm` 이 없거나 false 면 미리보기(쓰기 없음), true 면 확정 등록. */

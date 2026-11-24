@@ -6,6 +6,8 @@ import type { Channel } from 'discord.js';
 
 /** 은닉 채널의 로그 표기. 실명 대신 이 값과 `channel.id` 를 남겨 관측성을 유지한다. */
 const HIDDEN_CHANNEL_LOG_LABEL = '(hidden)';
+/** 이름이 없는(null) 채널의 로그 표기 — 그룹 DM 등. */
+const UNNAMED_CHANNEL_LOG_LABEL = '(unnamed)';
 
 /**
  * Discord 채널 생성/삭제/변경 이벤트를 수신하여 로그를 남긴다.
@@ -83,12 +85,13 @@ export class BotChannelStateHandler {
    * `(hidden)` + `channel.id` 를 남겨, 가짜 rename 로그로 인한 운영 오독을 막으면서도
    * 어떤 채널에서 발생했는지는 추적 가능하게 한다.
    * `Channel` 유니온에 `flags` 가 없는 멤버가 있어 `'flags' in channel` 로 내로잉한다.
+   * 그룹 DM 처럼 이름이 null 인 채널도 `'name' in channel` 에 걸리므로 null 을 받는다(ONYU-150 strictNullChecks).
    */
-  private resolveLogName(channel: Channel & { name: string }): string {
+  private resolveLogName(channel: Channel & { name: string | null }): string {
     const flagsBitfield = 'flags' in channel ? channel.flags?.bitfield : null;
     if (isObfuscatedChannel(flagsBitfield, channel.name)) {
       return `${HIDDEN_CHANNEL_LOG_LABEL} (id=${channel.id})`;
     }
-    return channel.name;
+    return channel.name ?? `${UNNAMED_CHANNEL_LOG_LABEL} (id=${channel.id})`;
   }
 }

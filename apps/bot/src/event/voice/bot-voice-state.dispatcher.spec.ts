@@ -173,6 +173,23 @@ describe('BotVoiceStateDispatcher', () => {
       }
     });
 
+    it('discord.js 가 selfVideo/selfDeaf 를 null 로 주면 payload 에는 false 로 싣는다 (ONYU-150)', async () => {
+      const oldState = makeVoiceState({ channelId: null, channel: null });
+      const newState = makeVoiceState({
+        channelId: 'ch-1',
+        channel: makeChannel('일반', ['user-1']),
+        member: makeMember(),
+        selfVideo: null,
+        selfDeaf: null,
+      });
+
+      await dispatcher.handleVoiceStateUpdate(oldState, newState);
+
+      const dto = apiClient.sendVoiceStateUpdate.mock.calls[0][0] as VoiceStateUpdateDto;
+      expect(dto.selfVideo).toBe(false);
+      expect(dto.selfDeaf).toBe(false);
+    });
+
     it('아무 변화도 없으면 API를 호출하지 않는다', async () => {
       const state = makeVoiceState({ channelId: 'ch-1', channel: makeChannel('일반', ['user-1']) });
 

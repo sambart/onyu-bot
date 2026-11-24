@@ -90,6 +90,8 @@ export const MESSAGE_CODE = {
   INVALID_DATE_FORMAT: 'INVALID_DATE_FORMAT',
   /** from>to 또는 조회 기간 상한 초과. params: { maxDays } */
   INVALID_DATE_RANGE: 'INVALID_DATE_RANGE',
+  /** instant(ISO 8601 + 오프셋) 범위 형식 위반 또는 역순·상한 초과(15분 정렬 후 판정). params: { maxDays } */
+  INVALID_INSTANT_RANGE: 'INVALID_INSTANT_RANGE',
   /** auto-channel instant 모드에서 카테고리 미지정. params 없음 */
   INSTANT_CATEGORY_REQUIRED: 'INSTANT_CATEGORY_REQUIRED',
   /** status-prefix 템플릿에 필수 플레이스홀더 누락. params 없음 */

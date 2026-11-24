@@ -27,6 +27,7 @@ export type {
   AdminAssistFallback,
   AdminAssistFallbackSuggestion,
   AdminAssistFeedback,
+  AdminAssistFollowUpOrigin,
   AdminAssistGeneration,
   AdminAssistGenerativeAction,
   AdminAssistKind,
@@ -152,6 +153,30 @@ export type {
 export type { AiPersonaKey } from './ai-persona';
 export { AI_PERSONA_KEYS, DEFAULT_AI_PERSONA, isAiPersonaKey } from './ai-persona';
 export type { AccessTokenPayload, AuthTokenPair } from './auth';
+export type {
+  AutoChannelButtonClickDto,
+  AutoChannelButtonResult,
+  AutoChannelControlCheckQuery,
+  AutoChannelControlCheckResult,
+  AutoChannelControlResult,
+  AutoChannelLockDto,
+  AutoChannelNameInputQuery,
+  AutoChannelNameInputSpec,
+  AutoChannelNameSubmitDto,
+  AutoChannelNameSubmitResult,
+  AutoChannelSubOptionDto,
+  AutoChannelSubOptionInfo,
+  AutoChannelUserLimitDto,
+  GuildDirectoryReconcileGuild,
+  GuildDirectoryReconcileResult,
+  GuildMemberReconcileResult,
+  GuildRolePurgeResult,
+  GuildRoleSyncResult,
+  GuildVoiceUserCount,
+  VoiceStateUpdateDto,
+  VoiceSyncDto,
+  VoiceSyncUser,
+} from './bot-api';
 export type { MeCardThemeCategory, MeCardThemeKey } from './card-theme';
 export {
   DEFAULT_ME_CARD_THEME,

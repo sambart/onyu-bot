@@ -17,7 +17,7 @@ export interface PageViewDto {
 export const GUILD_LIFECYCLE_EVENT_TYPES = ['join', 'leave'] as const;
 export type GuildLifecycleEventType = (typeof GUILD_LIFECYCLE_EVENT_TYPES)[number];
 
-/** 랜딩 유입 채널 화이트리스트 10종 (F-USAGE-017) — 원본 리퍼러 URL 대신 이 값으로 치환해 수집 */
+/** 랜딩 유입 채널 화이트리스트 11종 (F-USAGE-017) — 원본 리퍼러 URL 대신 이 값으로 치환해 수집 */
 export const REFERRER_GROUPS = [
   'topgg',
   'koreanbots',
@@ -27,6 +27,7 @@ export const REFERRER_GROUPS = [
   'naver_organic',
   'search_other',
   'social',
+  'chatgpt',
   'direct',
   'other',
 ] as const;

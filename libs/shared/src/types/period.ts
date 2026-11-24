@@ -18,13 +18,33 @@ export interface CustomDateRange {
   to: string;
 }
 
+/** ISO 8601 instant 범위(오프셋 또는 Z 포함). 하한 inclusive · 상한 exclusive. */
+export interface InstantRange {
+  fromInstant: string;
+  toInstant: string;
+}
+
 /**
  * 기간 선택값 판별 유니온. 새 kind 는 추가만 하고, 소비 지점은
  * `switch (selection.kind)` + `never` 소진으로 작성해 tsc 가 누락을 드러내게 한다.
  */
 export type PeriodSelection =
   | { kind: 'preset'; days: DayPreset }
-  | { kind: 'custom'; range: CustomDateRange };
+  | { kind: 'custom'; range: CustomDateRange }
+  | { kind: 'customInstant'; range: InstantRange };
+
+/** 15분(ms) — voice_quarter_hour_bucket 버킷 폭. api 정렬(alignInstantRange)과 web 피커가 공유한다. */
+export const QUARTER_HOUR_MS = 15 * 60 * 1000;
+
+/** epoch ms 를 UTC 15분 격자로 내림한다(15분은 모든 실재 UTC 오프셋의 약수라 타임존과 무관). */
+export function floorToQuarterHourMs(ms: number): number {
+  return Math.floor(ms / QUARTER_HOUR_MS) * QUARTER_HOUR_MS;
+}
+
+/** epoch ms 를 UTC 15분 격자로 올림한다. 이미 정렬된 값은 그대로다. */
+export function ceilToQuarterHourMs(ms: number): number {
+  return Math.ceil(ms / QUARTER_HOUR_MS) * QUARTER_HOUR_MS;
+}
 
 const YMD_PATTERN = /^(\d{4})(\d{2})(\d{2})$/;
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -100,6 +120,8 @@ export function getPeriodSelectionKey(selection: PeriodSelection): string {
       return `p${selection.days}`;
     case 'custom':
       return `c${selection.range.from}-${selection.range.to}`;
+    case 'customInstant':
+      return `i${selection.range.fromInstant}-${selection.range.toInstant}`;
     default: {
       const exhaustive: never = selection;
       return exhaustive;

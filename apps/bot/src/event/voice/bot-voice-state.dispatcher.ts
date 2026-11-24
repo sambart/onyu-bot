@@ -131,8 +131,8 @@ export class BotVoiceStateDispatcher {
 
       // Phase 1
       streaming: newState.streaming ?? false,
-      selfVideo: newState.selfVideo,
-      selfDeaf: newState.selfDeaf,
+      selfVideo: newState.selfVideo ?? false,
+      selfDeaf: newState.selfDeaf ?? false,
       serverMute: newState.serverMute ?? false,
       serverDeaf: newState.serverDeaf ?? false,
 

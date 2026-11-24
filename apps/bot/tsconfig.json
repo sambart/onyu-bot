@@ -15,7 +15,7 @@
     "skipLibCheck": true,
     "types": ["vitest/globals"],
     "strictPropertyInitialization": false,
-    "strictNullChecks": false,
+    "strictNullChecks": true,
     "noImplicitAny": false,
     "useDefineForClassFields": true,
     "paths": {

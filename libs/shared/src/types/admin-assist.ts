@@ -20,6 +20,12 @@ export type AdminAssistResultStatus =
 export type AdminAssistSource = 'chip' | 'followup_chip' | 'free';
 
 /**
+ * F-ADMIN-ASSIST-119/120(L5) — 후속 칩 선정 출처 3값. `generated`=LLM 이 카탈로그 enum 에서 선택 ·
+ * `deterministic`=카탈로그 결정론(폴백 포함) · `suggestion`=no_match 의 지목 항목 CTA.
+ */
+export type AdminAssistFollowUpOrigin = 'generated' | 'deterministic' | 'suggestion';
+
+/**
  * F-ADMIN-ASSIST-059(M3) — 질의가 발생한 UI 표면. `AdminAssistSource`(질의 트리거)와
  * 직교하는 별도 축이며 병합·대체하지 않는다. 주의: 카탈로그의
  * `getSurfaceableExampleQueries()`("노출 가능한")와 의미가 전혀 다르다.
@@ -431,8 +437,18 @@ export interface AdminAssistRecommendResponse {
    * 대상이 아닌 경로의 값은 웹이 그냥 쓰지 않는다(admin-assist-generative-authoring 계획 §0-8).
    */
   historyId: string | null;
-  /** 응답 카드 하단 후속 칩 1~2개(F-015). 카탈로그 파생 결정론 — LLM 미개입 */
+  /**
+   * 응답 카드 하단 후속 칩 1~2개(F-015). 칩 문구는 항상 서버 카탈로그의 고정 문장이다.
+   * 어느 항목을 고르는지는 기본은 카탈로그 결정론이고, L5 킬 스위치 on ∧ 웹 표면일 때만
+   * LLM 이 카탈로그 actionId(enum)를 선택한다(자유 문장 생성 없음 — F-117).
+   */
   followUpQueries: string[];
+  /**
+   * F-ADMIN-ASSIST-119 — `followUpQueries` 를 누가 골랐는지(응답 단위). 칩 클릭 시 요청의
+   * `followUpOrigin` 으로 되돌려 보내 클릭 출처 판독에 쓴다. 옵셔널 — L5 킬 스위치 off · 봇
+   * 표면 · `llm_error` 에서는 키 자체가 없다(부재 = 종전 동작).
+   */
+  followUpOrigin?: AdminAssistFollowUpOrigin;
   /** 이번 요청 반영 후 쿼터 스냅샷 — 헤더 "잔여 N/20" 갱신용 */
   quota: AdminAssistQuotaResponse;
   /**
