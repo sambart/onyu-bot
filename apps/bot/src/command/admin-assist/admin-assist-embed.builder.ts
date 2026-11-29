@@ -8,6 +8,7 @@ import type {
   AdminAssistParameter,
   AdminAssistRecommendation,
   AdminAssistRecommendResponse,
+  AdminAssistScreenGuide,
 } from '@onyu/shared';
 import {
   BRAND_INT,
@@ -49,6 +50,10 @@ const APPLY_ON_WEB_HINT_FIELD_NAME = '🖥️';
 const EXPLANATION_FIELD_ICON = '📘';
 const TROUBLESHOOTING_FIELD_ICON = '🧰';
 const DIAGNOSIS_FIELD_ICON = '🩺';
+/** 화면 안내(F-ADMIN-ASSIST-134~136) 필드 아이콘 — 위치 · 알아둘 점 · 거절 전환 안내 */
+const SCREEN_STEPS_FIELD_ICON = '📍';
+const SCREEN_NOTES_FIELD_ICON = '📌';
+const SCREEN_REDIRECT_FIELD_ICON = '🧭';
 /** 상태 점검 항목 상태 아이콘 — 웹은 같은 상태를 텍스트 라벨(a11y)로 렌더한다 */
 const DIAGNOSIS_STATUS_ICON: Record<AdminAssistDiagnosisStatus, string> = {
   issue: '⚠️',
@@ -84,11 +89,16 @@ export function buildAdminAssistEmbed(
   const embed = new EmbedBuilder().setColor(BRAND_INT);
   let settingsDeepLinkRelative: string | undefined;
   let guideLinkLine: string | undefined;
+  let screenLinkRelative: string | undefined;
 
   if (response.resultStatus === 'llm_error') {
     embed.setDescription(context.i18n.t(context.locale, 'commands.adminAssistError'));
   } else if (response.resultStatus === 'no_match' || response.resultStatus === 'rejected') {
     settingsDeepLinkRelative = applyFallback(embed, response.fallback, context);
+    // F-136 — 멤버 미지정 거절에 병설된 순위 화면 안내는 폴백 뒤 부록 필드 + 🔗 링크 줄로 붙인다
+    if (response.resultStatus === 'rejected' && response.screenGuide) {
+      screenLinkRelative = applyScreenGuideAppendix(embed, response.screenGuide, context);
+    }
   } else {
     // success | partial_success — kind 로 2차 분기(웹과 동일한 2단 분기, §2A-1)
     switch (response.kind) {
@@ -107,6 +117,9 @@ export function buildAdminAssistEmbed(
       case 'generative':
         applyGeneration(embed, response.generation, context);
         break;
+      case 'screen':
+        screenLinkRelative = applyScreenGuide(embed, response.screenGuide, context);
+        break;
       default:
         // 방어적 분기 — 계약상 도달 불가(success/partial_success 는 항상 kind 를 동반한다)
         embed.setDescription(context.i18n.t(context.locale, 'commands.adminAssistError'));
@@ -116,7 +129,10 @@ export function buildAdminAssistEmbed(
   // F-ADMIN-ASSIST-092(7차 A6 · D2 (b)) — no_match 에 입력 안내 1줄(웹 capabilityHint 문구 +
   // 입력 예시). 봇 표면 no_match 5건 중 4건이 한 단어 입력이었다(`canal`·`help`·`mic`·`ji`).
   // 총량 보정(enforceEmbedTotalLength)이 줄이지 않는 필드라 절단으로 사라지지 않는다(~120자).
-  if (response.resultStatus === 'no_match') {
+  // F-124 — 결정론 응답(deterministicKind)은 이미 지원 범위 · 후보를 안내하므로 💡 입력 안내를 생략한다.
+  const deterministicKind =
+    response.resultStatus === 'no_match' ? response.fallback?.deterministicKind : undefined;
+  if (response.resultStatus === 'no_match' && deterministicKind === undefined) {
     embed.addFields({
       name: CAPABILITY_HINT_FIELD_NAME,
       value: context.i18n.t(context.locale, 'commands.adminAssistCapabilityHint'),
@@ -136,8 +152,21 @@ export function buildAdminAssistEmbed(
   const extraLinkLines = [
     ...(settingsDeepLinkRelative ? [`${context.webUrl}${settingsDeepLinkRelative}`] : []),
     ...(guideLinkLine ? [guideLinkLine] : []),
+    ...(screenLinkRelative ? [`${context.webUrl}${screenLinkRelative}`] : []),
   ];
-  const followUpFieldIndex = addFooter(embed, response.followUpQueries, extraLinkLines, context);
+  // 결정론 응답은 본문에 이미 지원 예시 · 후보가 있어 같은 문장의 후속 질문 줄을 뺀다(웹과 같은 규칙).
+  const supportedExamples = response.fallback?.supportedExamples ?? [];
+  const followUpQueries =
+    deterministicKind === undefined
+      ? response.followUpQueries
+      : response.followUpQueries.filter((query) => !supportedExamples.includes(query));
+  const followUpFieldIndex = addFooter(embed, followUpQueries, extraLinkLines, context);
+  // ONYU-196(D2 (a)) — AI 가 쓴 응답(success | partial_success)에만 AI 안내 1줄. 오류 · 폴백 ·
+  // 결정론 안내는 서버 고정 문구라 붙이지 않는다(검수 리뷰 §6.1 원칙 4). footer 는 필드가 아니라
+  // 총량 보정이 줄이지 않고, 총량 계산(embedLength)에는 포함되도록 보정 전에 넣는다.
+  if (response.resultStatus === 'success' || response.resultStatus === 'partial_success') {
+    embed.setFooter({ text: context.i18n.t(context.locale, 'commands.adminAssistAiNotice') });
+  }
   enforceEmbedTotalLength(embed, followUpFieldIndex, context);
   return embed;
 }
@@ -337,6 +366,70 @@ function applyGeneration(
   });
 }
 
+/**
+ * 화면 안내 성공 카드(F-134) — 제목 · 본문 · 📍 위치 · 📌 알아둘 점. 모든 문장은 서버 카탈로그 상수다.
+ *
+ * @returns 화면 링크(상대경로, `/` 로 시작할 때만) — 하단 🔗 링크 줄에 붙는다
+ */
+function applyScreenGuide(
+  embed: EmbedBuilder,
+  guide: AdminAssistScreenGuide | undefined,
+  context: AdminAssistEmbedContext,
+): string | undefined {
+  if (!guide) {
+    embed.setDescription(context.i18n.t(context.locale, 'commands.adminAssistError'));
+    return undefined;
+  }
+  embed.setTitle(guide.title);
+  setTruncatedDescription(embed, guide.body, context);
+  addScreenGuideFields(embed, guide, context);
+  return resolveScreenLink(guide);
+}
+
+/**
+ * F-136 부록 — 폴백(안내 + 예시) 뒤에 🧭 전환 안내(제목 + 본문) · 📍 위치 · 📌 알아둘 점 필드를 덧붙인다.
+ * 제목은 폴백 description 을 쓰므로 건드리지 않는다.
+ *
+ * @returns 화면 링크(상대경로)
+ */
+function applyScreenGuideAppendix(
+  embed: EmbedBuilder,
+  guide: AdminAssistScreenGuide,
+  context: AdminAssistEmbedContext,
+): string | undefined {
+  embed.addFields({
+    name: `${SCREEN_REDIRECT_FIELD_ICON} ${context.i18n.t(context.locale, 'commands.adminAssistScreenRedirectLabel')}`,
+    value: truncateField(`${guide.title}\n${guide.body}`),
+  });
+  addScreenGuideFields(embed, guide, context);
+  return resolveScreenLink(guide);
+}
+
+/** 📍 위치(번호 목록) · 📌 알아둘 점(있을 때만) 필드 — 빈 배열이면 필드를 만들지 않는다 */
+function addScreenGuideFields(
+  embed: EmbedBuilder,
+  guide: AdminAssistScreenGuide,
+  context: AdminAssistEmbedContext,
+): void {
+  if (guide.steps.length > 0) {
+    embed.addFields({
+      name: `${SCREEN_STEPS_FIELD_ICON} ${context.i18n.t(context.locale, 'commands.adminAssistScreenStepsLabel')}`,
+      value: truncateField(guide.steps.map((step, index) => `${index + 1}. ${step}`).join('\n')),
+    });
+  }
+  if (guide.notes.length > 0) {
+    embed.addFields({
+      name: `${SCREEN_NOTES_FIELD_ICON} ${context.i18n.t(context.locale, 'commands.adminAssistScreenNotesLabel')}`,
+      value: truncateField(guide.notes.map((note) => `• ${note}`).join('\n')),
+    });
+  }
+}
+
+/** 상대경로가 `/` 로 시작할 때만 링크로 인정한다(설명 전용 항목 null · 비정상 값 방어) */
+function resolveScreenLink(guide: AdminAssistScreenGuide): string | undefined {
+  return guide.link?.startsWith('/') ? guide.link : undefined;
+}
+
 /** @returns suggestedAction 딥링크(상대경로, non-null 일 때만) */
 function applyFallback(
   embed: EmbedBuilder,
@@ -359,10 +452,23 @@ function applyFallback(
     fallback.isUnsupportedRequestLogged === true
       ? context.i18n.t(context.locale, 'commands.adminAssistRequestLogged')
       : null;
+  // F-ADMIN-ASSIST-124 — 결정론 응답은 서버가 판정만 내리고 머리말·안내 문구는 봇 i18n 이 렌더한다.
+  const deterministicLead =
+    fallback.deterministicKind === 'help'
+      ? context.i18n.t(context.locale, 'commands.adminAssistDeterministicHelp')
+      : fallback.deterministicKind === 'candidates'
+        ? context.i18n.t(context.locale, 'commands.adminAssistDeterministicCandidates')
+        : null;
+  const deterministicSlashHelp =
+    fallback.deterministicKind === 'help'
+      ? context.i18n.t(context.locale, 'commands.adminAssistDeterministicSlashHelp')
+      : null;
   const descriptionParts = [
+    deterministicLead,
     fallback.generatedGuidance,
     requestLoggedLine,
     exampleLines.join('\n'),
+    deterministicSlashHelp,
   ].filter((part): part is string => Boolean(part));
   if (descriptionParts.length > 0) {
     setTruncatedDescription(embed, descriptionParts.join('\n\n'), context);

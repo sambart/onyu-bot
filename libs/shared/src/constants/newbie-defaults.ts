@@ -107,9 +107,21 @@ export const NEWBIE_MOCO_RESET_PERIODS = ['NONE', 'MONTHLY', 'CUSTOM'] as const;
 
 /** getting-started 위저드가 미션 기능을 켤 때 함께 넣는 권장 기본값.
  *  값은 설정 페이지 입력 placeholder(`newbie.mission.durationDaysPlaceholder`="예: 7",
- *  `targetPlaytimePlaceholder`="예: 10")와 동일하다 — 신설은 정책 변경이 아니라 위저드가
- *  기간/목표시간을 비운 채 missionEnabled만 켜던 결함(B)의 보정이다. */
+ *  `targetPlaytimePlaceholder`="예: 2")와 동일하다 — 신설은 정책 변경이 아니라 위저드가
+ *  기간/목표시간을 비운 채 missionEnabled만 켜던 결함(B)의 보정이다.
+ *  목표 10 → 2시간(2026-11-26 ONYU-62 D1 (b)): 첫 주 10시간 도달이 음성 참여자의 15.1% 뿐이라
+ *  참여자 과반이 닿는 값으로 낮췄다(`docs/reviews/archive/2026-11-26-newbie-mission-preset-default-review.md`).
+ *  비어 있을 때만 채우므로(`settings-preset.ts` `??`) 기존 저장값 · 진행 중 미션은 바뀌지 않는다. */
 export const NEWBIE_PRESET_DEFAULTS = {
   missionDurationDays: 7,
-  missionTargetPlaytimeHours: 10,
+  missionTargetPlaytimeHours: 2,
 } as const;
+
+/** 정착 퍼널(F-NEWBIE-018~020) 기간 선택 허용값(일). 서버 파싱과 웹 토글이 공유한다. */
+export const NEWBIE_FUNNEL_PERIOD_DAYS_OPTIONS = [30, 90] as const;
+
+/** 정착 퍼널 기본 기간(일) — 어시스턴트 경로도 이 값을 쓴다. */
+export const NEWBIE_FUNNEL_DEFAULT_PERIOD_DAYS = 90;
+
+/** 정착 퍼널 기간 타입 */
+export type NewbieFunnelPeriodDays = (typeof NEWBIE_FUNNEL_PERIOD_DAYS_OPTIONS)[number];

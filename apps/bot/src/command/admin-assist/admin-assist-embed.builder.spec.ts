@@ -124,6 +124,8 @@ describe('buildAdminAssistEmbed', () => {
         firstWeekVoiceMeasuredCount: 6,
         firstWeekVoice30PlusCount: 2,
         firstWeekVoiceUnder30Count: 4,
+        funnelFirstVoice: { count: 17, base: 23 },
+        funnelReturnVisit: null,
       },
     };
     const response = makeResponse({ kind: 'recipe', resultStatus: 'partial_success', analysis });
@@ -134,6 +136,8 @@ describe('buildAdminAssistEmbed', () => {
     expect(embed.description).not.toBe('');
     // interpretation 원문(null)이 아니라 안내 문구로 대체됐는지 확인
     expect(embed.fields?.some((f) => f.value.includes('10'))).toBe(true);
+    // ONYU-61 A-9 — 봇 임베드는 정착 퍼널 2필드를 그리지 않는다(웹 카드 · LLM 해석에만 반영)
+    expect(JSON.stringify(embed.fields)).not.toContain('23');
   });
 
   // ─── 8차 A4 — 해석 null 사유 구분(정상 부재 vs 해석 실패) ──────────────────
@@ -982,5 +986,104 @@ describe('buildAdminAssistEmbed — Phase 3 웹 승인 안내 1줄(F-ADMIN-ASSIS
       guildId: GUILD_ID,
     }).toJSON();
     expect(JSON.stringify(embed)).not.toContain('previewDigest');
+  });
+});
+
+describe('buildAdminAssistEmbed — ONYU-196 AI 안내 footer(D2 (a))', () => {
+  let context: AdminAssistEmbedContext;
+
+  beforeEach(() => {
+    const i18n = new BotI18nService();
+    i18n.onModuleInit();
+    context = { locale: 'ko', i18n, webUrl: WEB_URL, guildId: GUILD_ID };
+  });
+
+  const ANALYSIS: AdminAssistAnalysis = {
+    recipe: 'analytics.activityTrend',
+    title: '활동 추이',
+    parameters: [],
+    interpretation: '최근 활동이 늘었어요.',
+    notices: [],
+    metrics: {
+      windowDays: 30,
+      current: { voiceSeconds: 3600, micOnSeconds: 1800, messageCount: 50 },
+      previous: { voiceSeconds: 1800, micOnSeconds: 900, messageCount: 20 },
+      delta: { voiceSeconds: 1800, micOnSeconds: 900, messageCount: 30 },
+      deltaPercent: { voiceSeconds: 100, micOnSeconds: 100, messageCount: 150 },
+      isBothWindowsEmpty: false,
+    },
+  };
+
+  it('success 응답에는 AI 안내 footer 가 붙고, "AI" 낱말을 쓰며 공급자 이름은 쓰지 않는다', () => {
+    const response = makeResponse({ kind: 'recipe', resultStatus: 'success', analysis: ANALYSIS });
+
+    const embed = buildAdminAssistEmbed(response, context).toJSON();
+
+    expect(embed.footer?.text).toBe(context.i18n.t('ko', 'commands.adminAssistAiNotice'));
+    expect(embed.footer?.text).toContain('AI');
+    expect(embed.footer?.text).not.toMatch(/gemini/i);
+  });
+
+  it('partial_success 응답에도 footer 가 붙는다', () => {
+    const response = makeResponse({
+      kind: 'recipe',
+      resultStatus: 'partial_success',
+      analysis: { ...ANALYSIS, interpretation: null },
+    });
+
+    const embed = buildAdminAssistEmbed(response, context).toJSON();
+
+    expect(embed.footer?.text).toBe(context.i18n.t('ko', 'commands.adminAssistAiNotice'));
+  });
+
+  it('locale="en" 이면 영어 안내를 붙인다', () => {
+    const response = makeResponse({ kind: 'recipe', resultStatus: 'success', analysis: ANALYSIS });
+
+    const embed = buildAdminAssistEmbed(response, { ...context, locale: 'en' }).toJSON();
+
+    expect(embed.footer?.text).toBe('This answer was written by AI and may contain mistakes.');
+  });
+
+  it('llm_error · no_match 는 서버 고정 문구라 footer 를 붙이지 않는다', () => {
+    const fallback: AdminAssistFallback = {
+      supportedExamples: ['서버 진단 리포트 보여줘'],
+      generatedGuidance: null,
+      notices: [],
+      suggestedActionId: null,
+      suggestedAction: null,
+    };
+
+    const errorEmbed = buildAdminAssistEmbed(
+      makeResponse({ resultStatus: 'llm_error', kind: null }),
+      context,
+    ).toJSON();
+    const noMatchEmbed = buildAdminAssistEmbed(
+      makeResponse({ resultStatus: 'no_match', kind: null, fallback }),
+      context,
+    ).toJSON();
+
+    expect(errorEmbed.footer).toBeUndefined();
+    expect(noMatchEmbed.footer).toBeUndefined();
+  });
+
+  it('총량 보정 대상이 되는 긴 초안에서도 footer 는 남고 총량은 6000자 이하다', () => {
+    const generation: AdminAssistGeneration = {
+      title: '공지 초안',
+      writeLocale: 'ko',
+      parameters: [],
+      notices: [],
+      action: 'generate.announcementDraft',
+      draft: { title: '공지 제목', body: '가'.repeat(4000) },
+    };
+    const response = makeResponse({
+      kind: 'generative',
+      generation,
+      followUpQueries: Array.from({ length: 8 }, (_, i) => `${'긴 후속 질문 '.repeat(15)}${i}`),
+    });
+
+    const embed = buildAdminAssistEmbed(response, context);
+
+    expect(embed.toJSON().footer?.text).toBe(context.i18n.t('ko', 'commands.adminAssistAiNotice'));
+    expect(embedLength(embed.data)).toBeLessThanOrEqual(6000);
   });
 });

@@ -1,3 +1,5 @@
+import { isOneOf } from '../helpers/is-one-of';
+
 /** Bot → API 커맨드 사용 수집 payload — 유저 ID·인자 미포함 (개인 미식별 🔒) */
 export interface CommandUsedDto {
   guildId: string;
@@ -17,7 +19,10 @@ export interface PageViewDto {
 export const GUILD_LIFECYCLE_EVENT_TYPES = ['join', 'leave'] as const;
 export type GuildLifecycleEventType = (typeof GUILD_LIFECYCLE_EVENT_TYPES)[number];
 
-/** 랜딩 유입 채널 화이트리스트 11종 (F-USAGE-017) — 원본 리퍼러 URL 대신 이 값으로 치환해 수집 */
+/**
+ * 랜딩 유입 채널 화이트리스트 12종 (F-USAGE-017) — 원본 리퍼러 URL 대신 이 값으로 치환해 수집.
+ * `internal` = 자기 사이트(same-origin) 내부 이동 — 외부 유입이 아니므로 `other`/`direct` 와 분리한다(ONYU-91).
+ */
 export const REFERRER_GROUPS = [
   'topgg',
   'koreanbots',
@@ -29,12 +34,27 @@ export const REFERRER_GROUPS = [
   'social',
   'chatgpt',
   'direct',
+  'internal',
   'other',
 ] as const;
 export type ReferrerGroup = (typeof REFERRER_GROUPS)[number];
 
-/** 랜딩 CTA 클릭 이벤트 유형 화이트리스트 (F-USAGE-018) */
-export const LANDING_EVENT_TYPES = ['cta_invite_click', 'cta_features_click'] as const;
+/**
+ * 랜딩 이벤트 유형 화이트리스트 (F-USAGE-018). 전부 varchar(20) 이내 소문자 snake_case.
+ * 발화 주체: CTA 클릭 = 기존 · `showcase_reach` = ONYU-189 · `demo_interact`/`demo_complete` = 후속 A4(모의 시나리오)
+ * · `demo_enter` = ONYU-190(랜딩 → `/demo` 진입 링크 클릭) · `demo_invite_click` = ONYU-190(`/demo` 안 초대 버튼 클릭)
+ * · `demo_assist_chip` = ONYU-190(`/demo` 모의 어시스턴트 추천 칩 클릭).
+ */
+export const LANDING_EVENT_TYPES = [
+  'cta_invite_click',
+  'cta_features_click',
+  'showcase_reach',
+  'demo_interact',
+  'demo_complete',
+  'demo_enter',
+  'demo_invite_click',
+  'demo_assist_chip',
+] as const;
 export type LandingEventType = (typeof LANDING_EVENT_TYPES)[number];
 
 /**
@@ -261,4 +281,30 @@ export type AdminAssistCtaType = (typeof ADMIN_ASSIST_CTA_TYPES)[number];
 /** Web(api route) → API 관리 어시스턴트 CTA 클릭 수집 payload — 길드·유저 완전 미식별 🔒 */
 export interface AdminAssistCtaClickDto {
   ctaType: AdminAssistCtaType;
+}
+
+// ── 웹 OS 다크 선호 비율 익명 계측 (COLOR-SCHEME-PREFERENCE, ONYU-173, F-USAGE-068~071) ──
+
+/** 화면 종류 화이트리스트 — app(로그인 후 대시보드) | public(공개 페이지). color_scheme_daily.surface varchar(10) */
+export const COLOR_SCHEME_SURFACES = ['app', 'public'] as const;
+export type ColorSchemeSurface = (typeof COLOR_SCHEME_SURFACES)[number];
+
+/** OS prefers-color-scheme 판독값 화이트리스트. color_scheme_daily.scheme varchar(10) */
+export const COLOR_SCHEMES = ['dark', 'light'] as const;
+export type ColorScheme = (typeof COLOR_SCHEMES)[number];
+
+/** Web(api route) → API OS 색상 선호 수집 payload — 개인 미식별: date + surface + scheme 만 저장, country 도 없음 🔒 */
+export interface ColorSchemeDto {
+  surface: ColorSchemeSurface;
+  scheme: ColorScheme;
+}
+
+/** surface 값이 화이트리스트 멤버인지 판정하는 타입 가드 */
+export function isColorSchemeSurface(value: unknown): value is ColorSchemeSurface {
+  return typeof value === 'string' && isOneOf(COLOR_SCHEME_SURFACES, value);
+}
+
+/** scheme 값이 화이트리스트 멤버인지 판정하는 타입 가드 */
+export function isColorScheme(value: unknown): value is ColorScheme {
+  return typeof value === 'string' && isOneOf(COLOR_SCHEMES, value);
 }

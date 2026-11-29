@@ -4,7 +4,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![NestJS](https://img.shields.io/badge/NestJS-10-E0234E?logo=nestjs&logoColor=white)
 ![discord.js](https://img.shields.io/badge/discord.js-14-5865F2?logo=discord&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-20-339933?logo=nodedotjs&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 **🌐 라이브 서비스: [onyu.dev](https://onyu.dev)** — 봇 초대와 웹 대시보드는 사이트에서 이용할 수 있습니다.
@@ -86,7 +86,7 @@ Bot은 **얇은 클라이언트(thin client)** 로 설계되어 있습니다 —
 
 ## 기술 스택 & 엔지니어링 포인트
 
-- **Runtime**: Node.js 20 + NestJS 10 (모듈러 아키텍처 + DI) · discord.js 14 + discord-nestjs 5
+- **Runtime**: Node.js 24 + NestJS 11 (모듈러 아키텍처 + DI) · discord.js 14 + discord-nestjs 5
 - **Language**: TypeScript 5 (strict, `any` 금지 · floating promise 금지 등 ESLint 9 flat config)
 - **i18n**: [`libs/i18n`](libs/i18n) — ko · en 완역, ja · pt-BR 부분 번역(누락 키는 en 폴백).
   인터랙션 locale 기반 해석, 커맨드 이름·설명·옵션까지 현지화. 로케일 커버리지는 테스트로 강제
@@ -103,7 +103,7 @@ Bot은 **얇은 클라이언트(thin client)** 로 설계되어 있습니다 —
 
 ### 사전 요구사항
 
-- Node.js 20 (>= 18)
+- Node.js 24 이상
 - pnpm 10
 - Discord Bot Token (Discord Developer Portal)
 - **Onyu API 서버** (별도 운영 — 이 레포만으로는 동작하지 않습니다)

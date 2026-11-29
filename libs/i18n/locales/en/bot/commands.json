@@ -95,8 +95,12 @@
   "adminAssistError": "Something went wrong while processing your request. Please try again shortly.",
   "adminAssistUnsupportedLanguageNotice": "The admin assistant currently supports only Korean and English, so please ask in one of those languages.",
   "adminAssistCapabilityHint": "Ask one thing at a time — I can recommend settings, analyze activity, or draft announcements. Example: Set the newbie period to 14 days",
+  "adminAssistAiNotice": "This answer was written by AI and may contain mistakes.",
   "adminAssistApplyOnWebHint": "You can review and apply this change from the assistant in the web dashboard.",
   "adminAssistRequestLogged": "I've logged this as a request for a feature that isn't supported yet.",
+  "adminAssistDeterministicHelp": "I can recommend settings, analyze activity, and draft announcements. Try asking like this.",
+  "adminAssistDeterministicSlashHelp": "Type `/help` in Discord to see all of Onyu's commands.",
+  "adminAssistDeterministicCandidates": "If this is the feature you meant, ask again with one of these sentences.",
   "adminAssistPartialNotice": "We couldn't generate the interpretation, but the numbers were calculated successfully.",
   "adminAssistNoComparableData": "There's no earlier activity data to compare against yet. Activity is collected after the bot joins the server, so please ask again a little later.",
   "adminAssistFollowUpsLabel": "You could also ask",
@@ -106,6 +110,9 @@
   "adminAssistExplanationLabel": "About this feature",
   "adminAssistTroubleshootingLabel": "If it isn't working, check",
   "adminAssistDiagnosisLabel": "Current server status",
+  "adminAssistScreenStepsLabel": "Where to find it",
+  "adminAssistScreenNotesLabel": "Good to know",
+  "adminAssistScreenRedirectLabel": "Tell me a member name and I can analyze it. For now, you can check it on this screen",
   "adminAssistDiagnosisUnavailable": "We couldn't check the current status right now. Please check these items yourself.",
   "adminAssistGuideLink": "📖 Guide: {url}"
 }

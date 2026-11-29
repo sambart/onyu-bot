@@ -54,6 +54,7 @@
   "compatNonMember": "そのユーザーはこのサーバーのメンバーではありません。",
   "compatUserCooldown": "相性カードを作成したばかりです。{seconds}秒後にもう一度お試しください。",
   "compatError": "相性カードを作成できませんでした。まもなくもう一度お試しください。",
+  "compatNextReset": "🔄 新しい数値 {relative}",
   "rankNoData": "アクティビティXPがまだありません。ボイスやチャットで活動すると順位が表示されます。",
   "rankNoDataOther": "指定したユーザーのアクティビティXPはまだありません。",
   "rankBotTarget": "ボットアカウントの順位は確認できません。",

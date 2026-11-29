@@ -31,8 +31,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // vi.mock 팩토리는 파일 최상단으로 호이스팅되어 일반 const 선언보다 먼저 실행된다 — 팩토리가
 // 참조하는 값은 반드시 vi.hoisted()로 감싸야 TDZ(ReferenceError)를 피한다(vitest 공식 패턴).
 const { MOCK_TIMEOUT_MS, SLOW_SERVER_DELAY_MS, FAST_ROUNDTRIP_BOUND_MS } = vi.hoisted(() => ({
-  /** 실 상수(50_000ms)의 1/300 수준 — 테스트를 수백 ms 안에 끝내면서도 실 타임아웃을 유발한다 */
-  MOCK_TIMEOUT_MS: 150,
+  /**
+   * 실 상수(50_000ms)의 1/100 수준 — 테스트를 1초 안에 끝내면서도 실 타임아웃을 유발한다.
+   * 150ms 였을 때 전체 병렬 실행 부하에서 즉시 응답(B8 429)도 첫 요청이 300ms 를 넘겨 타임아웃으로
+   * 번역되는 flaky 가 있었다(2026-11-25 ONYU-161, 4회 중 2회) — 즉시 응답 케이스가 부하에 지지 않게 넓힌다
+   */
+  MOCK_TIMEOUT_MS: 500,
   /** MOCK_TIMEOUT_MS 보다 뚜렷이 긴 서버 지연 — 타임아웃이 "진짜" 집행됐는지 구분하는 기준선 */
   SLOW_SERVER_DELAY_MS: 2_000,
   /** 정상 왕복(즉시 응답) 요청의 여유 상한 — CI 지터 흡수 */
@@ -111,6 +115,34 @@ describe('BotApiClientService.getAdminAssistRecommendation — 실 axios/실 서
 
     expect(result).toEqual({ ok: true, data: payload });
   });
+
+  it.each(['help', 'candidates'] as const)(
+    'F-124 — fallback.deterministicKind(%s)는 SDK 가 가공 없이 봇까지 그대로 전달한다(신규 optional 필드 통과)',
+    async (deterministicKind) => {
+      const payload = {
+        resultStatus: 'no_match',
+        kind: null,
+        fallback: {
+          supportedExamples: ['환영 메시지 켜줘'],
+          generatedGuidance: null,
+          notices: [],
+          suggestedActionId: null,
+          suggestedAction: null,
+          deterministicKind,
+        },
+        historyId: '1',
+        followUpQueries: [],
+      };
+      const { baseURL, close } = await startServer(delayedJsonHandler(0, 200, payload));
+      closeServer = close;
+      const service = makeService(baseURL);
+
+      const result = await service.getAdminAssistRecommendation(BASE_OPTIONS);
+
+      expect(result).toEqual({ ok: true, data: payload });
+      expect(result.ok && result.data.fallback?.deterministicKind).toBe(deterministicKind);
+    },
+  );
 
   it('B8 — 429 + {reason:"quota_exhausted"} 이면 판별 가능한 quota_exhausted 결과로 번역한다(장애와 뭉개지지 않음)', async () => {
     // 🔒 픽스처는 실제 AllExceptionsFilter 봉투 형태여야 반증력이 있다 — code/params/errors 만

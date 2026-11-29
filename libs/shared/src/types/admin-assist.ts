@@ -45,8 +45,10 @@ export type AdminAssistSurface = 'overview_card' | 'side_panel' | 'bot_slash' | 
  * 매칭된 카탈로그 항목의 종류(F-ADMIN-ASSIST-019 판별자). 매칭 실패 시 응답에서 null.
  * `'generative'`(admin-assist-generative-authoring 계획 §0-2) — LLM이 공지 초안을
  * 생성하는 항목(F-042). `setting`/`recipe`와 달리 사전계산·설정 딥링크가 없다.
+ * `'screen'`(F-ADMIN-ASSIST-134, ONYU-178) — 웹 화면 안내 항목. 서버 카탈로그 상수로 조립한
+ * `screenGuide` 만 응답하며 LLM 추가 콜 · 사전계산 · 설정 저장 · proposal 이 없다.
  */
-export type AdminAssistKind = 'setting' | 'recipe' | 'generative';
+export type AdminAssistKind = 'setting' | 'recipe' | 'generative' | 'screen';
 
 /**
  * 생성형 카탈로그 항목의 닫힌 actionId(F-042). 규칙 초안(`generate.rulesProposal`)은
@@ -187,7 +189,17 @@ export interface AdminAssistFallback {
    * 세션 복원 스냅샷·`rejected` 경로에는 없으므로 부재는 `false`로 취급한다.
    */
   isUnsupportedRequestLogged?: boolean;
+  /**
+   * F-ADMIN-ASSIST-124(ONYU-179) — 짧은 입력 · 도움말 질의를 서버가 LLM 없이 결정론으로 처리한 응답의
+   * 유형. `'help'` = 인사 · 도움말 · 명령어 질의(지원 범위 + 디스코드 `/help` 안내), `'candidates'` =
+   * 기능 키워드 질의(후보 예시 최대 3). 서버는 판정만 내리고 문구는 웹 · 봇이 각자 i18n 으로 렌더한다.
+   * 옵셔널 — 부재 = 종전 응답(구버전 세션 복원 스냅샷 · LLM 경로 · 구버전 서버)이며 종전 폴백 렌더를 쓴다.
+   */
+  deterministicKind?: AdminAssistDeterministicKind;
 }
+
+/** F-ADMIN-ASSIST-124 — 결정론 짧은 입력 응답 유형 */
+export type AdminAssistDeterministicKind = 'help' | 'candidates';
 
 /** GET /api/guilds/:guildId/admin-assist/quota 응답 (F-ADMIN-ASSIST-007) */
 export interface AdminAssistQuotaResponse extends QuotaItemBase {
@@ -370,6 +382,20 @@ export interface NewMemberCohortMetrics {
   firstWeekVoice30PlusCount: number | null;
   /** 첫 주 음성 30분 미만(0 포함) "수". 모수가 k-익명성 미달이면 null */
   firstWeekVoiceUnder30Count: number | null;
+  /**
+   * 정착 퍼널 — 가입 후 7일 안에 하루 5분 이상 음성에 들어온 멤버(F-NEWBIE-018 S1/S0).
+   * 모수: 최근 90일 가입 중 첫 주 창이 끝난 멤버. 위 30분 집계와 문턱 · 모수가 다르다.
+   * 표본 부족(S0 5 미만) · 계산 실패 · 소프트 마감 초과면 null.
+   */
+  funnelFirstVoice: NewMemberFunnelFraction | null;
+  /** 정착 퍼널 — 첫 음성 뒤 7일 안에 다른 날 다시 참여한 멤버(S3/S3 분모). 분모 5 미만 · 실패면 null */
+  funnelReturnVisit: NewMemberFunnelFraction | null;
+}
+
+/** 정착 퍼널 분수 — 백분율로 바꾸지 않고 count / base 그대로 노출한다(개인 단위 값 없음). */
+export interface NewMemberFunnelFraction {
+  count: number;
+  base: number;
 }
 
 /** 판별자는 recipe(=카탈로그 actionId). metrics는 전부 서버 사전계산 — LLM 미개입 */
@@ -419,6 +445,24 @@ export type AdminAssistGeneration = AdminAssistGenerationBase & {
   draft: { title: string; body: string };
 };
 
+/**
+ * 화면 안내(F-ADMIN-ASSIST-134·135, ONYU-178) — 전부 서버 카탈로그 상수로 조립한다(LLM 미생성).
+ * `kind==='screen'` 성공 응답의 본체이거나, 멤버 미지정 `analytics.memberActivity` 거절 응답
+ * (F-136)에 병설되는 순위 화면 안내다.
+ */
+export interface AdminAssistScreenGuide {
+  /** 카탈로그 title 파생(UI locale) */
+  title: string;
+  /** 카탈로그 explanation 파생(UI locale) — 화면이 무엇을 보여 주는지 */
+  body: string;
+  /** 화면 안에서 찾는 위치 단계(0~3개). 링크 없는 항목은 빈 배열 */
+  steps: string[];
+  /** 서버 상수 사실 노트(0~2개) */
+  notes: string[];
+  /** 대시보드 상대 경로(locale 접두 없음, `/` 로 시작). 링크 없는 항목(설명 전용)은 null */
+  link: string | null;
+}
+
 export interface AdminAssistRecommendResponse {
   resultStatus: AdminAssistResultStatus;
   /** Phase 2a 신규 — 웹의 2차 분기 키(§2A-1). no_match/rejected/llm_error면 null */
@@ -464,10 +508,15 @@ export interface AdminAssistRecommendResponse {
    * 일 때만 채운다. 그 외에는 필드 생략. 옵셔널 additive — 부재는 "설명 없음".
    */
   explanation?: AdminAssistExplanation | null;
+  /**
+   * 화면 안내(F-134~136). `kind==='screen'` 성공, 또는 멤버 미지정 `analytics.memberActivity`
+   * 거절(F-136)에서만 non-null. 옵셔널 additive — 그 외에는 키 자체가 없다(부재 = 종전 동작).
+   */
+  screenGuide?: AdminAssistScreenGuide;
 }
 
 /**
- * E6 — 생성형 초안(편집본)을 디스코드 채널에 게시하는 요청(F-046, admin-assist-generative-
+ * E6— 생성형 초안(편집본)을 디스코드 채널에 게시하는 요청(F-046, admin-assist-generative-
  * authoring 계획 §0-10·§0-13). `historyId`는 best-effort 회고 연결용이며 부재/무효여도
  * 게시는 항상 성공한다(EC-AA-187).
  */

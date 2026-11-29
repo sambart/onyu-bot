@@ -47,7 +47,8 @@ export type AdminLogQuotaScope =
   | 'best-friend'
   | 'weekly-report'
   | 'me-ment'
-  | 'admin-assist';
+  | 'admin-assist'
+  | 'server-build';
 
 /**
  * 신입 온보딩 실패 유형. `config_lookup` 은 입장 시 newbie 설정 조회가 일시 실패해

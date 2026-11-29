@@ -1,0 +1,249 @@
+import type {
+  AdminAssistBuildKind,
+  AdminAssistBuildMode,
+  AdminAssistBuildOpRevertStatus,
+  AdminAssistBuildOpStatus,
+  AdminAssistBuildStatus,
+} from '../types/admin-assist-server-build';
+import { TIER1_LOCALES } from './locale';
+
+/**
+ * G2-5 서버 구조 빌드(ONYU-184) 공유 상수. `constants/admin-assist.ts`(E9 단일 소스)는 미접촉(I-B2).
+ */
+
+/** 길드당 1건만 허용되는 활성 상태 — 부분 유니크 인덱스 predicate 와 같은 3값이다. */
+export const ADMIN_ASSIST_BUILD_ACTIVE_STATUSES = [
+  'applying',
+  'reverting',
+  'paused',
+] as const satisfies readonly AdminAssistBuildStatus[];
+
+export const ADMIN_ASSIST_BUILD_STATUSES = [
+  'previewed',
+  'applying',
+  'paused',
+  'applied',
+  'partial',
+  'failed',
+  'reverting',
+  'reverted',
+] as const satisfies readonly AdminAssistBuildStatus[];
+
+export const ADMIN_ASSIST_BUILD_KINDS = [
+  'build',
+  'restore',
+] as const satisfies readonly AdminAssistBuildKind[];
+
+export const ADMIN_ASSIST_BUILD_MODES = [
+  'new',
+  'remodel',
+] as const satisfies readonly AdminAssistBuildMode[];
+
+export const ADMIN_ASSIST_BUILD_OP_STATUSES = [
+  'pending',
+  'applying',
+  'applied',
+  'failed',
+  'skipped',
+  'needs_review',
+] as const satisfies readonly AdminAssistBuildOpStatus[];
+
+export const ADMIN_ASSIST_BUILD_OP_REVERT_STATUSES = [
+  'reverted',
+  'kept',
+  'failed',
+] as const satisfies readonly AdminAssistBuildOpRevertStatus[];
+
+/** 생성물 되돌리기 기한(적용 종료 후 일수, N8). 복구 기한과 별도 상수(D11). */
+export const ADMIN_ASSIST_BUILD_UNDO_DAYS = 7;
+
+/** 권한 · 위계 복구 기한(적용 종료 후 일수, D11 (a)). */
+export const ADMIN_ASSIST_BUILD_RESTORE_DAYS = 30;
+
+/** 빌드당 연산 수 상한(F-126 5항 — 적용은 컴파일러가 한다). */
+export const ADMIN_ASSIST_BUILD_MAX_OPS = 60;
+
+/** 빌드당 권한을 바꾸는 역할 수 상한(F-126 5항). */
+export const ADMIN_ASSIST_BUILD_MAX_PERMISSION_ROLES = 30;
+
+/**
+ * 권한 비트 정책 표(F-129 · D10 (b)) — discord.js `PermissionFlagsBits` 키 이름으로 둔다
+ * (shared 에는 bigint · discord.js 의존이 없고, 웹은 이름으로 렌더한다). 서버 코드 단일 소스.
+ */
+
+/** 부여 금지 5종 — 봇이 `ADMINISTRATOR` 여도 부여하지 않는다. */
+export const ADMIN_ASSIST_BUILD_FORBIDDEN_PERMISSION_KEYS = [
+  'Administrator',
+  'ManageGuild',
+  'ManageRoles',
+  'ManageWebhooks',
+  'ManageChannels',
+] as const;
+
+/** 안전 6비트 — 확인 없이 부여할 수 있다(`@everyone` 에 켤 수 있는 유일한 집합). */
+export const ADMIN_ASSIST_BUILD_SAFE_PERMISSION_KEYS = [
+  'ViewChannel',
+  'SendMessages',
+  'EmbedLinks',
+  'AttachFiles',
+  'ReadMessageHistory',
+  'Connect',
+] as const;
+
+/** 위험 확인 뒤 허용 명시 3종 — 이 3종 외에 금지 · 안전 밖의 비트도 모두 위험 확인 대상이다. */
+export const ADMIN_ASSIST_BUILD_RISK_CONFIRM_PERMISSION_KEYS = [
+  'KickMembers',
+  'MoveMembers',
+  'ManageNicknames',
+] as const;
+
+/**
+ * 재개 채택 판정(F-131 3항)의 시계 오차 여유(ms) 🟨 — 앱 시계가 Discord 보다 빠를 때 방금 만든 객체가
+ * "시작 전 생성"으로 보여 재실행(중복 생성)되는 것을 막는다. PR-3 스테이징에서 재검토.
+ */
+export const ADMIN_ASSIST_BUILD_ADOPTION_SKEW_MS = 5_000;
+
+// ───────────── 서버 구조 설계 · 미리보기(ONYU-199, PR-2) ─────────────
+
+/**
+ * 연산 원장 `opKind`(`varchar(24)`) 값 집합 — PR-2 는 "추가"만이다. 접근 프리셋은 별도 연산이 아니라 `create` 의
+ * `params`(역할 대상 overwrite)로 컴파일된다. 소비자는 컴파일러 · 웹 트리뿐이며 저장소 검증은 PR-3 이 신설한다.
+ */
+export const ADMIN_ASSIST_BUILD_OP_KINDS = ['create'] as const;
+
+/** 연산 원장 `targetKind`(`varchar(16)`) 값 집합 — 미리보기 항목 종류와 같다. */
+export const ADMIN_ASSIST_BUILD_TARGET_KINDS = [
+  'role',
+  'category',
+  'text_channel',
+  'voice_channel',
+] as const;
+
+/** 서버 유형 — 현행 설정 프리셋 축(`GAME` · `COMMUNITY` · `STUDY` · `MANUAL`). */
+export const SERVER_BUILD_SERVER_TYPES = ['GAME', 'COMMUNITY', 'STUDY', 'MANUAL'] as const;
+
+/** 청사진 · 미리보기 이름 작성 언어 — 이 밖의 로케일은 `en`. */
+export const SERVER_BUILD_LOCALES = TIER1_LOCALES;
+
+/** 등록된 템플릿 id(DTO `@IsIn` · 카운터 화이트리스트 · 웹 목록의 단일 소스). A14 가 유형 템플릿 id 를 추가한다. */
+export const ADMIN_ASSIST_BUILD_TEMPLATE_IDS = ['skeleton-minimal'] as const;
+
+/** 템플릿 없이 자유 설명만으로 만든 설계의 집계 키(`admin_assist_build_template_daily.templateKey`). */
+export const ADMIN_ASSIST_BUILD_TEMPLATE_KEY_FREE = 'free';
+
+export const ADMIN_ASSIST_BUILD_DESIGN_SOURCES = ['llm', 'template'] as const;
+
+export const ADMIN_ASSIST_BUILD_ROLE_PRESETS = [
+  'display_only',
+  'member_basic',
+  'staff_shell',
+  'staff_moderation',
+] as const;
+
+export const ADMIN_ASSIST_BUILD_ACCESS_PRESETS = [
+  'public',
+  'read_only',
+  'private',
+  'voice_restricted',
+] as const;
+
+export const ADMIN_ASSIST_BUILD_ITEM_STATUSES = ['add', 'reuse', 'excluded'] as const;
+
+/** 청사진 채널 종류. */
+export const ADMIN_ASSIST_BUILD_CHANNEL_KINDS = ['text', 'voice'] as const;
+
+/** 역할 색 팔레트(`colorKey` → Discord 정수) — 웹 스와치와 API 가 같은 소스를 쓴다. */
+export const ADMIN_ASSIST_BUILD_ROLE_COLORS = {
+  none: 0,
+  red: 0xe74c3c,
+  orange: 0xe67e22,
+  yellow: 0xf1c40f,
+  green: 0x2ecc71,
+  teal: 0x1abc9c,
+  blue: 0x3498db,
+  purple: 0x9b59b6,
+  pink: 0xe91e63,
+  gray: 0x95a5a6,
+} as const;
+
+export const ADMIN_ASSIST_BUILD_ROLE_COLOR_KEYS = [
+  'none',
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'pink',
+  'gray',
+] as const;
+
+/** 청사진 개수 상한 — 파서가 먼저 거부한다(채널은 카테고리 합계). */
+export const ADMIN_ASSIST_BUILD_BLUEPRINT_LIMITS = {
+  roles: 12,
+  categories: 8,
+  channels: 40,
+} as const;
+
+/** Discord 이름 길이 상한 — 채널 · 카테고리 · 역할 공통(1~100). */
+export const ADMIN_ASSIST_BUILD_NAME_MAX_LENGTH = 100;
+
+/** Discord 길드 구조 상한(컴파일러가 청사진 뒤쪽부터 제외한다). */
+export const ADMIN_ASSIST_BUILD_DISCORD_LIMITS = {
+  guildChannels: 500,
+  categoryChildren: 50,
+  guildRoles: 250,
+} as const;
+
+/** 설계 요청 문장 상한(살균 후) — DB `requestText varchar(1000)` 과 같다. 초과는 400(절단하지 않는다). */
+export const ADMIN_ASSIST_BUILD_REQUEST_TEXT_MAX_LENGTH = 1000;
+
+/** 미리보기 만료까지의 시간(생성 · 재설계 기준, 수정은 연장하지 않는다). */
+export const ADMIN_ASSIST_BUILD_PREVIEW_TTL_MS = 30 * 60 * 1000;
+
+/**
+ * 신규(빈) 길드 판정 문턱 — 카테고리 포함 채널 수 상한 🟨. Discord "직접 만들기" 기본 구성(카테고리 2 + 텍스트 1 +
+ * 음성 1) 근거 — PR-3 스테이징 실측으로 재확인(H24).
+ */
+export const ADMIN_ASSIST_BUILD_NEW_GUILD_MAX_CHANNELS = 4;
+
+/** 설계 전용 제외 사유 12값 — PR-1 `AdminAssistBuildExclusionReason` 9값은 그대로 재사용한다. */
+export const ADMIN_ASSIST_BUILD_DESIGN_EXCLUSION_REASONS = [
+  'already_exists',
+  'duplicate_name',
+  'invalid_name',
+  'private_without_roles',
+  'dependency_excluded',
+  'unknown_token',
+  'user_excluded',
+  'limit_channels',
+  'limit_category_children',
+  'limit_roles',
+  'limit_ops',
+  'limit_permission_roles',
+] as const;
+
+/** 미리보기가 돌려줄 수 있는 제외 사유 전체(PR-1 9값 + 설계 12값 = 21). */
+export const ADMIN_ASSIST_BUILD_EXCLUSION_REASONS = [
+  'bot_hierarchy',
+  'protected_object',
+  'bot_lacks_bit',
+  'bot_cannot_clear_bit',
+  'bot_cannot_view_channel',
+  'forbidden_bit',
+  'requester_missing_permission',
+  'requester_role_not_above_target',
+  'requester_lacks_bit',
+  ...ADMIN_ASSIST_BUILD_DESIGN_EXCLUSION_REASONS,
+] as const;
+
+/** 미리보기 안내 코드 — 문구는 웹 i18n. */
+export const ADMIN_ASSIST_BUILD_NOTICE_CODES = [
+  'default_channels_kept',
+  'bot_role_position',
+  'staff_permissions_manual',
+  'llm_unavailable_template_used',
+  'request_not_reflected',
+  'apply_not_available',
+] as const;

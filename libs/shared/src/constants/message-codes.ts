@@ -134,6 +134,16 @@ export const MESSAGE_CODE = {
   /** timezone 값이 IANA 표준으로 인식되지 않음(400, F-GEMINI-032 ①). params 없음 — §D3 */
   ERR_WEEKLY_REPORT_INVALID_TIMEZONE: 'ERR_WEEKLY_REPORT_INVALID_TIMEZONE',
 
+  // ── weekly-report 수동 발송 (ONYU-79) ──
+  /** 리포트 비활성(409). params 없음 */
+  ERR_WEEKLY_REPORT_DISABLED: 'ERR_WEEKLY_REPORT_DISABLED',
+  /** 발송 채널 미설정(409). params 없음 */
+  ERR_WEEKLY_REPORT_NO_CHANNEL: 'ERR_WEEKLY_REPORT_NO_CHANNEL',
+  /** 수동 발송 쿨다운 중(429). params: { nextAvailableAt } + retryAfterSeconds */
+  ERR_WEEKLY_REPORT_MANUAL_COOLDOWN: 'ERR_WEEKLY_REPORT_MANUAL_COOLDOWN',
+  /** 쿨다운 저장소(Redis) 불가로 수동 발송 불가(503). params 없음 */
+  ERR_WEEKLY_REPORT_MANUAL_UNAVAILABLE: 'ERR_WEEKLY_REPORT_MANUAL_UNAVAILABLE',
+
   // ── 길드 멤버십 가드 (JwtGuildMembershipGuard, i18n 잔여 감사 §7-10 권한 403 코드화) ──
   /** JWT managedGuilds 목록에 없는 guildId 접근(403). params 없음 */
   GUILD_ACCESS_DENIED: 'GUILD_ACCESS_DENIED',
@@ -238,6 +248,24 @@ export const MESSAGE_CODE = {
   ERR_ADMIN_ASSIST_DOMAIN_REJECTED: 'ERR_ADMIN_ASSIST_DOMAIN_REJECTED',
   /** 저장/조회 중 예외·도메인 5xx(503). params: { stage?, outcome?, domainCode? } */
   ERR_ADMIN_ASSIST_EXECUTION_FAILED: 'ERR_ADMIN_ASSIST_EXECUTION_FAILED',
+
+  // ── 서버 구조 설계·미리보기 E11~E15 (ONYU-199 — `ERR_ADMIN_ASSIST_` 접두 금지: 웹 drift 테스트가 그 접두 9종을 센다) ──
+  /** 설계 스위치 off(422). params 없음 */
+  ERR_SERVER_BUILD_DESIGN_DISABLED: 'ERR_SERVER_BUILD_DESIGN_DISABLED',
+  /** Discord 읽기 실패 · 봇/요청자 멤버 불명 · 권한 계산 불가(503). params 없음 */
+  ERR_SERVER_BUILD_DISCORD_STATE_UNAVAILABLE: 'ERR_SERVER_BUILD_DISCORD_STATE_UNAVAILABLE',
+  /** 봇이 길드에 없음(404). params 없음 */
+  ERR_SERVER_BUILD_GUILD_NOT_FOUND: 'ERR_SERVER_BUILD_GUILD_NOT_FOUND',
+  /** 청사진 LLM 호출 실패(503). params 없음 */
+  ERR_SERVER_BUILD_LLM_FAILED: 'ERR_SERVER_BUILD_LLM_FAILED',
+  /** 빌드 없음 · 타인 · 타 길드(404). params 없음 */
+  ERR_SERVER_BUILD_NOT_FOUND: 'ERR_SERVER_BUILD_NOT_FOUND',
+  /** 미리보기 만료 뒤 재설계 · 수정(410). params 없음 */
+  ERR_SERVER_BUILD_PREVIEW_EXPIRED: 'ERR_SERVER_BUILD_PREVIEW_EXPIRED',
+  /** 수정 요청의 previewDigest 가 현재와 다름(409). params 없음 */
+  ERR_SERVER_BUILD_PREVIEW_DIGEST_MISMATCH: 'ERR_SERVER_BUILD_PREVIEW_DIGEST_MISMATCH',
+  /** previewed 상태가 아님(409). params 없음 */
+  ERR_SERVER_BUILD_NOT_PREVIEW: 'ERR_SERVER_BUILD_NOT_PREVIEW',
 
   // ── report-intake 신고·권리침해 웹 접수 (공개 3종은 전역 네임스페이스 충돌 회피용 REPORT_INTAKE_ 접두) ──
   /** 폼 토큰 누락·위조·형식 오류·만료(400). params 없음 */

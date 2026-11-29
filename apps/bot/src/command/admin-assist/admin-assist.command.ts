@@ -26,11 +26,11 @@ import { buildAdminAssistEmbed } from './admin-assist-embed.builder';
 @Command({
   name: 'admin-assist',
   nameLocalizations: { ko: '관리도우미' },
-  description: 'Ask about server settings and activity analysis (admin only)',
+  description: 'Ask AI about server settings and activity analysis (admin only)',
   descriptionLocalizations: {
-    ko: '서버 설정·활동 분석에 대해 물어봅니다 (관리자 전용)',
-    'pt-BR': 'Pergunte sobre configurações e análise de atividade do servidor (só admins)',
-    ja: 'サーバー設定やアクティビティ分析について質問（管理者限定）',
+    ko: 'AI 에게 서버 설정·활동 분석을 물어봅니다 (관리자 전용)',
+    'pt-BR': 'Pergunte à IA sobre configurações e análise de atividade do servidor (só admins)',
+    ja: 'サーバー設定やアクティビティ分析についてAIに質問（管理者限定）',
   },
   defaultMemberPermissions: PermissionFlagsBits.ManageGuild,
 })

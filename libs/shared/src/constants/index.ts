@@ -1,4 +1,5 @@
 export * from './admin-assist';
+export * from './admin-assist-server-build';
 export * from './auto-channel-room-control';
 export * from './benchmark';
 export * from './brand-colors';

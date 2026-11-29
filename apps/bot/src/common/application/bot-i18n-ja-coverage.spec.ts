@@ -27,9 +27,9 @@ const LEGAL_KEY_PREFIXES = ['privacy.', 'terms.'] as const;
 /**
  * 1군(ko/en) 에만 추가되고 ja 번역이 아직 없는 키(2군 수동 작성 금지).
  * 번역 파이프라인 자동 PR 이 ja 를 채우면 해당 키를 여기서 제거한다.
- * (궁합 7키·자동방 제어 패널 22키는 #1061 로 채워져 제거됨)
+ * (궁합 7키·자동방 제어 패널 22키는 #1061 로 채워져 제거됨, 궁합 리셋 문구 1키는 #1317 로 채워져 제거됨)
  */
-const JA_PENDING_TRANSLATION_KEYS: readonly string[] = ['commands.compatNextReset'];
+const JA_PENDING_TRANSLATION_KEYS: readonly string[] = [];
 
 type Messages = Record<string, string>;
 
@@ -81,7 +81,7 @@ describe('ja 봇 JSON 완결성', () => {
     ).toEqual([]);
   });
 
-  it('번역 대상 키가 모두 번역돼 있다(en 총수 − 관리도우미 17키 − 번역 대기 키; 현재 129 = 146 − 17 − 0)', () => {
+  it('번역 대상 키가 모두 번역돼 있다(en 총수 − 관리도우미 24키 − 번역 대기 키)', () => {
     const enTotal = BOT_NAMESPACES.reduce(
       (sum, ns) => sum + Object.keys(load('en', ns) ?? {}).length,
       0,
@@ -91,7 +91,8 @@ describe('ja 봇 JSON 완결성', () => {
       0,
     );
 
-    expect(translatedCount).toBe(enTotal - 17 - JA_PENDING_TRANSLATION_KEYS.length);
+    // 관리도우미 키 24 = 17 + F-124 결정론 안내 3키(adminAssistDeterministic*) + F-135 화면 안내 3키(adminAssistScreen*) + ONYU-196 AI 안내 1키(adminAssistAiNotice) — 정적 문구라 ja 는 en 폴백(Q1)
+    expect(translatedCount).toBe(enTotal - 24 - JA_PENDING_TRANSLATION_KEYS.length);
   });
 
   it('ja 에 en 에 없는 과잉 키가 없다', () => {

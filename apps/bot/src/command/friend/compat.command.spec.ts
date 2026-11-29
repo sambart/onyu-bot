@@ -771,14 +771,25 @@ describe('CompatCommand', () => {
         expect(editArg(bundle).content).toBe(`🔄 New numbers <t:${NEXT_RESET_UNIX}:R>`);
       });
 
-      it.each(['pt-BR', 'ja'])('2군 로케일 %s 는 en 문구로 폴백한다', async (locale) => {
-        apiClient.getCompatCard.mockResolvedValue(withNextReset(NEXT_RESET_ISO));
-        const bundle = makeInteraction(makeOptions(makePeerUser(PEER_ID), {}), { locale });
+      // pt/ja 는 주간 번역 배치가 문구를 채우기 전까지 en 폴백이라 리터럴 대신 실제 로드한 자기 로케일 문구로 단언한다
+      it.each([
+        ['pt-BR', 'pt'],
+        ['ja', 'ja'],
+      ])(
+        '2군 로케일 %s 는 자기 로케일(%s) 문구(번역 전이면 en 폴백)를 쓴다',
+        async (locale, resolved) => {
+          apiClient.getCompatCard.mockResolvedValue(withNextReset(NEXT_RESET_ISO));
+          const bundle = makeInteraction(makeOptions(makePeerUser(PEER_ID), {}), { locale });
 
-        await run(bundle);
+          await run(bundle);
 
-        expect(editArg(bundle).content).toBe(`🔄 New numbers <t:${NEXT_RESET_UNIX}:R>`);
-      });
+          const relative = `<t:${NEXT_RESET_UNIX}:R>`;
+          expect(editArg(bundle).content).toBe(
+            i18n.t(resolved, 'commands.compatNextReset', { relative }),
+          );
+          expect(editArg(bundle).content).toMatch(new RegExp(` ${relative}$`));
+        },
+      );
 
       it('초는 Math.floor(Date.parse(x) / 1000) — 밀리초가 있는 시각은 내림한다', async () => {
         apiClient.getCompatCard.mockResolvedValue(withNextReset('2026-11-03T15:00:00.999Z'));

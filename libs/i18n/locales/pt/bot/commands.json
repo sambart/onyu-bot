@@ -54,6 +54,7 @@
   "compatNonMember": "Esse usuário não é um membro deste servidor.",
   "compatUserCooldown": "Você acabou de verificar um cartão de compatibilidade. Tente novamente em {seconds}s.",
   "compatError": "Não foi possível criar o cartão de compatibilidade. Tente novamente em breve.",
+  "compatNextReset": "🔄 Novos números {relative}",
   "rankNoData": "Você ainda não tem XP de atividade. Entre em um canal de voz ou envie mensagens para subir no ranking.",
   "rankNoDataOther": "Esse usuário ainda não possui XP de atividade.",
   "rankBotTarget": "Não é possível consultar contas de bot.",
