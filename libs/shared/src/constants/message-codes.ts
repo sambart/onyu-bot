@@ -145,7 +145,10 @@ export const MESSAGE_CODE = {
   ERR_WEEKLY_REPORT_MANUAL_UNAVAILABLE: 'ERR_WEEKLY_REPORT_MANUAL_UNAVAILABLE',
 
   // ── 길드 멤버십 가드 (JwtGuildMembershipGuard, i18n 잔여 감사 §7-10 권한 403 코드화) ──
-  /** JWT managedGuilds 목록에 없는 guildId 접근(403). params 없음 */
+  /**
+   * 길드 접근 거부(403). params: { reason } — {@link GUILD_ACCESS_DENIED_REASON}
+   * (멤버십 가드 · 관리권한 가드가 함께 쓴다. reason 이 없으면 구버전 응답으로 보고 거부로 취급한다)
+   */
   GUILD_ACCESS_DENIED: 'GUILD_ACCESS_DENIED',
 
   // ── 관리 조치 안전장치 (docs/plans/admin-action-guard-fixes.md W2, F-AUTH-006) ──
@@ -267,6 +270,34 @@ export const MESSAGE_CODE = {
   /** previewed 상태가 아님(409). params 없음 */
   ERR_SERVER_BUILD_NOT_PREVIEW: 'ERR_SERVER_BUILD_NOT_PREVIEW',
 
+  // ── 서버 구조 적용 E16~E19 (ONYU-209) ──
+  /** 적용 스위치 off(422). E16 · E18. params 없음 */
+  ERR_SERVER_BUILD_APPLY_DISABLED: 'ERR_SERVER_BUILD_APPLY_DISABLED',
+  /** 같은 길드에 다른 활성 빌드(409). E16 · E18. params 없음 */
+  ERR_SERVER_BUILD_ACTIVE_BUILD_EXISTS: 'ERR_SERVER_BUILD_ACTIVE_BUILD_EXISTS',
+  /** 승인 시점 재컴파일 연산 지문이 저장과 다름(409). E16. details.preview = 새 미리보기 */
+  ERR_SERVER_BUILD_PREVIEW_STALE: 'ERR_SERVER_BUILD_PREVIEW_STALE',
+  /** 위험 확인 집합 불일치(409). E16. params 없음 */
+  ERR_SERVER_BUILD_RISK_CONFIRMATION_MISMATCH: 'ERR_SERVER_BUILD_RISK_CONFIRMATION_MISMATCH',
+  /** 현재 상태에서 불가능한 동작(409). E17 · E18 · E19. params: { status } */
+  ERR_SERVER_BUILD_INVALID_STATE: 'ERR_SERVER_BUILD_INVALID_STATE',
+  /** 러너가 살아 있음 — 하트비트 정상 applying(409). E18 · E19. params 없음 */
+  ERR_SERVER_BUILD_RUNNER_ACTIVE: 'ERR_SERVER_BUILD_RUNNER_ACTIVE',
+  /** 복구 기한(restoreUntil) 경과(410). E18. params 없음 */
+  ERR_SERVER_BUILD_RESTORE_EXPIRED: 'ERR_SERVER_BUILD_RESTORE_EXPIRED',
+  /** 적용할 연산이 없음(422). E16(저장 연산 0) · E18(재판정 전부 불허). params 없음 */
+  ERR_SERVER_BUILD_NOTHING_TO_APPLY: 'ERR_SERVER_BUILD_NOTHING_TO_APPLY',
+
+  // ── 서버 구조 되돌리기 (ONYU-214, G2-5 PR-4 — E20) ──
+  /** 되돌리기 기한(undoUntil) 경과(410). E20. params 없음 */
+  ERR_SERVER_BUILD_UNDO_EXPIRED: 'ERR_SERVER_BUILD_UNDO_EXPIRED',
+  /** 되돌릴 후보가 없음(422). E20. params 없음 */
+  ERR_SERVER_BUILD_NOTHING_TO_REVERT: 'ERR_SERVER_BUILD_NOTHING_TO_REVERT',
+  /** 봇이 채널 · 역할 관리 권한을 모두 잃음(422). E20. params 없음 */
+  ERR_SERVER_BUILD_BOT_PERMISSION_MISSING: 'ERR_SERVER_BUILD_BOT_PERMISSION_MISSING',
+  /** 요청자가 채널 · 역할 관리 권한이 전혀 없음(403 — 가드 403 과 code 로 구분). E20. params 없음 */
+  ERR_SERVER_BUILD_ACTOR_FORBIDDEN: 'ERR_SERVER_BUILD_ACTOR_FORBIDDEN',
+
   // ── report-intake 신고·권리침해 웹 접수 (공개 3종은 전역 네임스페이스 충돌 회피용 REPORT_INTAKE_ 접두) ──
   /** 폼 토큰 누락·위조·형식 오류·만료(400). params 없음 */
   REPORT_INTAKE_TOKEN_INVALID: 'REPORT_INTAKE_TOKEN_INVALID',
@@ -297,6 +328,12 @@ export const MESSAGE_CODE = {
   LEVEL_XP_ADJUST_TARGET_BOT: 'LEVEL_XP_ADJUST_TARGET_BOT',
   /** 조정 대상이 탈퇴 멤버이거나 guild_member·user_level 모두 없음(404). params 없음 */
   LEVEL_XP_ADJUST_TARGET_NOT_FOUND: 'LEVEL_XP_ADJUST_TARGET_NOT_FOUND',
+  // ── 리더보드 CSV 반출 (docs/plans/level-u14-premium.md D-11, F-LVL-40) ──
+  /** 레벨 시스템이 꺼진 길드의 리더보드 CSV 반출(409). params 없음 */
+  LEVEL_SYSTEM_DISABLED: 'LEVEL_SYSTEM_DISABLED',
+  // ── 월간 TOP 자동 게시 (docs/plans/level-u14-premium.md D-14, F-LVL-41) ──
+  /** 자동 게시를 켜는 저장인데 리더보드 가시성이 길드원 공개(GUILD_MEMBER)가 아님(400). params 없음 */
+  LEVEL_DIGEST_REQUIRES_PUBLIC_LEADERBOARD: 'LEVEL_DIGEST_REQUIRES_PUBLIC_LEADERBOARD',
   // ── subscription 프리미엄 기능 게이트 (docs/plans/u6-subscription-core.md) ──
   /** 유료 기능 미해금(403). params: { feature, requiredTier } */
   PREMIUM_REQUIRED: 'PREMIUM_REQUIRED',
@@ -368,3 +405,18 @@ export const MESSAGE_CODE = {
   ADMIN_COUPON_REQUEST_CONFLICT: 'ADMIN_COUPON_REQUEST_CONFLICT',
 } as const;
 export type MessageCode = (typeof MESSAGE_CODE)[keyof typeof MESSAGE_CODE];
+
+/**
+ * `GUILD_ACCESS_DENIED`(403) 의 `params.reason` — 거부 원인을 구분해 클라이언트가 안내를 고른다(ONYU-203 후속).
+ * 인가 판정 자체와는 무관한 부가 정보다(가드 판정 · 순서 · fail-closed 는 그대로).
+ * - `not_member` — 로그인 시점 JWT 길드 스냅샷에 없음(JwtGuildMembershipGuard). 다시 로그인하면 풀릴 수 있다
+ * - `not_guild_admin` — 요청 시점 관리 권한 확정 부정(GuildAdminGuard)
+ * - `verification_unavailable` — Discord 조회 장애로 권한을 확인하지 못해 fail-closed(GuildAdminGuard). 잠시 뒤 재시도
+ */
+export const GUILD_ACCESS_DENIED_REASON = {
+  NOT_MEMBER: 'not_member',
+  NOT_GUILD_ADMIN: 'not_guild_admin',
+  VERIFICATION_UNAVAILABLE: 'verification_unavailable',
+} as const;
+export type GuildAccessDeniedReason =
+  (typeof GUILD_ACCESS_DENIED_REASON)[keyof typeof GUILD_ACCESS_DENIED_REASON];

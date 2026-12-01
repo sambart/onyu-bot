@@ -4,6 +4,12 @@ import type {
   AdminAssistBuildOpRevertStatus,
   AdminAssistBuildOpStatus,
   AdminAssistBuildStatus,
+  ServerBuildApplyStatus,
+  ServerBuildFailureCode,
+  ServerBuildOpRunReason,
+  ServerBuildProgressStatus,
+  ServerBuildRevertFailReason,
+  ServerBuildRevertKeepReason,
 } from '../types/admin-assist-server-build';
 import { TIER1_LOCALES } from './locale';
 
@@ -238,6 +244,57 @@ export const ADMIN_ASSIST_BUILD_EXCLUSION_REASONS = [
   ...ADMIN_ASSIST_BUILD_DESIGN_EXCLUSION_REASONS,
 ] as const;
 
+// ───────────── 서버 구조 적용(ONYU-209, G2-5 PR-3) ─────────────
+
+/** E17 · E19 응답의 빌드 상태(`previewed` · `reverting` · `reverted` 제외). */
+export const ADMIN_ASSIST_BUILD_APPLY_STATUSES = [
+  'applying',
+  'paused',
+  'applied',
+  'partial',
+  'failed',
+] as const satisfies readonly ServerBuildApplyStatus[];
+
+/** E15 · E17 · E19 응답의 빌드 상태 7값(적용 5값 + `reverting` · `reverted`, `previewed` 제외). */
+export const ADMIN_ASSIST_BUILD_PROGRESS_STATUSES = [
+  ...ADMIN_ASSIST_BUILD_APPLY_STATUSES,
+  'reverting',
+  'reverted',
+] as const satisfies readonly ServerBuildProgressStatus[];
+
+/** 원장 `reasonCode` 실행 사유 11값 — 제외 사유 어휘는 `ADMIN_ASSIST_BUILD_EXCLUSION_REASONS` 를 그대로 재사용한다. */
+export const ADMIN_ASSIST_BUILD_OP_RUN_REASONS = [
+  'forbidden',
+  'limit_or_invalid',
+  'target_missing',
+  'guild_gone',
+  'dependency_failed',
+  'unsupported_op',
+  'snapshot_failed',
+  'stopped_by_user',
+  'stopped_during_apply',
+  'adoption_ambiguous',
+  'base_changed',
+] as const satisfies readonly ServerBuildOpRunReason[];
+
+/** 헤더 `failureCode` 8값 — 정상 종결은 NULL. */
+export const ADMIN_ASSIST_BUILD_FAILURE_CODES = [
+  'snapshot_failed',
+  'guild_gone',
+  'discord_transient',
+  'discord_unavailable',
+  'runner_error',
+  'server_restart',
+  'stopped_by_user',
+  'system_closed',
+] as const satisfies readonly ServerBuildFailureCode[];
+
+/** 러너 하트비트 갱신 간격(ms) 🟨 — E9 의 120초를 재사용하지 않는다(F-132 3항). 스테이징 실측으로 재산정. */
+export const ADMIN_ASSIST_BUILD_HEARTBEAT_INTERVAL_MS = 10_000;
+
+/** 하트비트가 이 시간(ms) 넘게 갱신되지 않은 `applying` 은 stale — 이어서 적용 · 멈춤 대상. */
+export const ADMIN_ASSIST_BUILD_HEARTBEAT_STALE_MS = 90_000;
+
 /** 미리보기 안내 코드 — 문구는 웹 i18n. */
 export const ADMIN_ASSIST_BUILD_NOTICE_CODES = [
   'default_channels_kept',
@@ -247,3 +304,24 @@ export const ADMIN_ASSIST_BUILD_NOTICE_CODES = [
   'request_not_reflected',
   'apply_not_available',
 ] as const;
+
+// ───────────── 서버 구조 되돌리기(ONYU-214, G2-5 PR-4) ─────────────
+
+/** 되돌리기 남김 사유 9값 — 판정표 순서(위에서 아래, 첫 매치). 원장 `revertReasonCode` 화이트리스트. */
+export const ADMIN_ASSIST_BUILD_REVERT_KEEP_REASONS = [
+  'actor_forbidden',
+  'onyu_referenced',
+  'fingerprint_changed',
+  'has_messages',
+  'voice_occupied',
+  'category_has_children',
+  'role_has_members',
+  'dependency_kept',
+  'state_unknown',
+] as const satisfies readonly ServerBuildRevertKeepReason[];
+
+/** 되돌리기 실패 사유 2값 — Discord 삭제 호출 거절(권한 부족 · 요청 거부)의 분류. */
+export const ADMIN_ASSIST_BUILD_REVERT_FAIL_REASONS = [
+  'forbidden',
+  'limit_or_invalid',
+] as const satisfies readonly ServerBuildRevertFailReason[];

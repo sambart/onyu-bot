@@ -98,3 +98,13 @@ export function buildReportActionPath(key: ReportActionKey, guildId: string): st
   if (target.kind !== 'link') return null;
   return target.pathTemplate.replace(GUILD_ID_PLACEHOLDER, encodeURIComponent(guildId));
 }
+
+/**
+ * 문자열이 카탈로그 키인지 런타임 판정한다 — 배포 순서가 엇갈려 구버전이 모르는 키가 올 수 있다
+ * (클릭 계측 수신부 — 웹 beacon route · api 적재 서비스 · 일별 flush 가 쓴다).
+ */
+export function isReportActionKey(value: unknown): value is ReportActionKey {
+  return (
+    typeof value === 'string' && Object.prototype.hasOwnProperty.call(REPORT_ACTION_CATALOG, value)
+  );
+}

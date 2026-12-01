@@ -16,6 +16,8 @@ export const INACTIVE_MEMBER_CONFIG_DEFAULTS = {
   autoRoleAdd: false,
   // 자동 역할 교체(opt-in) — 켜면 자동 부여 시 removeRoleId 역할을 함께 제거한다.
   autoRoleRemove: false,
+  // 복귀 회수(opt-in) — 켜면 활동 복귀 시 자동 부여했던 비활동 역할을 회수한다(ONYU-198).
+  autoRoleRevokeOnReturn: false,
   inactiveRoleId: null,
   removeRoleId: null,
   dmEmbedTitle: null,

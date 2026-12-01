@@ -10,6 +10,7 @@
 /** 관리 로그 kind — 닫힌 유니온. 신규 훅은 여기에 리터럴을 추가해야만 publish() 가 컴파일된다. */
 export type AdminLogKind =
   | 'inactive_auto_role' // 훅① 비활동 자동 역할
+  | 'inactive_auto_role_revoke' // 비활동 복귀 자동 역할 회수(ONYU-198)
   | 'newbie_role_expired' // 훅② 신입 역할 만료
   | 'level_role_grant_failed' // 훅③ 레벨 역할 부여 실패 — 유일하게 1시간 집계 윈도우 적용
   | 'newbie_onboarding_failed' // 훅④ 신입 온보딩(환영 메시지/역할 부여) 실패
@@ -57,19 +58,23 @@ export type AdminLogQuotaScope =
  */
 export type NewbieOnboardingFailureKind = 'welcome_message' | 'role_assignment' | 'config_lookup';
 
+/** 비활동 자동 역할 부여 · 복귀 회수 공통 결과 payload */
+export interface AdminLogInactiveRoleResultPayload {
+  successCount: number;
+  failCount: number;
+  logId: number;
+  /** 실패가 있을 때만 존재(additive) */
+  failReasons?: AdminLogRoleFailureCounts;
+}
+
 /**
  * kind → payload 매핑. F-ADMIN-LOG-010 PII 불변식의 컴파일 단계 봉인 지점이다.
  * ⚠️ 이 맵 어디에도 표시명(displayName)·유저명(username)·닉네임 필드를 추가하지 말 것.
  *    추가하려면 PRD F-ADMIN-LOG-010 개정이 선행되어야 한다.
  */
 export interface AdminLogPayloadMap {
-  inactive_auto_role: {
-    successCount: number;
-    failCount: number;
-    logId: number;
-    /** 실패가 있을 때만 존재(additive) */
-    failReasons?: AdminLogRoleFailureCounts;
-  };
+  inactive_auto_role: AdminLogInactiveRoleResultPayload;
+  inactive_auto_role_revoke: AdminLogInactiveRoleResultPayload;
   newbie_role_expired: { successCount: number; failCount: number };
   level_role_grant_failed: { failCount: number };
   newbie_onboarding_failed: { memberId: string; kind: NewbieOnboardingFailureKind };

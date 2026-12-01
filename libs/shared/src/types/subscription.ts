@@ -47,6 +47,8 @@ export type PremiumFeatureKey =
   | 'guild.export.csv'
   /** U8-B5 · F-SUB-044 — Pro 길드 대시보드 1년 조회(서버는 클램프로 판정, 이 키는 웹 표시·혜택 정합용) */
   | 'guild.activityWindow.oneYear'
+  /** U14 · F-LVL-39 — Pro 월간 리더보드(이번 달·지난 달) + F-LVL-41 월간 TOP 자동 게시(길드 스코프, 티저 없음) */
+  | 'guild.leaderboard.monthly'
   /** U8-B3 — 카드 Plus 배지(연속 구독 등급 표시) */
   | 'personal.badge.plus'
   /** U8-B3 — 카드 칭호(8종 중 선택) */
@@ -68,6 +70,7 @@ export const PREMIUM_FEATURE_CATALOG: Record<
   'personal.ai.monthlyReport': { scope: 'user', requiredTier: 'plus' },
   'guild.export.csv': { scope: 'guild', requiredTier: 'pro' },
   'guild.activityWindow.oneYear': { scope: 'guild', requiredTier: 'pro' },
+  'guild.leaderboard.monthly': { scope: 'guild', requiredTier: 'pro' },
   'personal.badge.plus': { scope: 'user', requiredTier: 'plus' },
   'personal.title': { scope: 'user', requiredTier: 'plus' },
   'personal.ai.quota': { scope: 'user', requiredTier: 'plus' },

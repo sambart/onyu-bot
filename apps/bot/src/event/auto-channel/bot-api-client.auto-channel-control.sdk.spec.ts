@@ -138,13 +138,14 @@ describe('BotApiClientService — 자동방 제어 패널 (AC3·AC4·AC5)', () =
     it('EC-ACNI-92 — 1.5초 안에 응답하지 않으면 실제로 타임아웃으로 reject 한다(모달 3초 데드라인 보호)', async () => {
       const { baseURL, close } = await startServer({ delayMs: 3_000 });
       closeServer = close;
-      const startedAt = Date.now();
+      // 경과는 단조 시계로 잰다 — Date.now() 는 호스트 시계 보정(역행)에 흔들린다(ONYU-216 · 셀프호스트 F3).
+      const startedAt = performance.now();
 
       await expect(
         makeService(baseURL).autoChannelControlCheck({ guildId: 'g', userId: 'u', channelId: 'c' }),
       ).rejects.toThrow();
 
-      const elapsed = Date.now() - startedAt;
+      const elapsed = performance.now() - startedAt;
       expect(elapsed).toBeGreaterThanOrEqual(1_400);
       expect(elapsed).toBeLessThan(2_900);
     }, 10_000);

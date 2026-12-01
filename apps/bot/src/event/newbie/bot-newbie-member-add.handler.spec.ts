@@ -1840,7 +1840,8 @@ describe('BotNewbieMemberAddHandler', () => {
             kind: 'welcome_message',
           });
           // 역할 부여는 계속되므로 role-assigned 가 함께 기록된다 — welcome-failed 는 정확히 1회.
-          expect(recordedActions()).toEqual(['welcome-failed', 'role-assigned']);
+          // 순서는 역할 → 환영(SAFE-7).
+          expect(recordedActions()).toEqual(['role-assigned', 'welcome-failed']);
           expect(apiClient.sendMemberJoin).toHaveBeenCalledTimes(1);
           expect(member.roles.add).toHaveBeenCalledWith('role-1');
         },
@@ -2454,6 +2455,161 @@ describe('BotNewbieMemberAddHandler', () => {
       await handler.handleGuildMemberAdd(member);
 
       expect((send.mock.calls[0][0] as { content?: string }).content).toBe('환영\n당신은  멤버');
+    });
+  });
+  // ──────────────────────────────────────────────────────
+  // F-NEWBIE-001-SAFE-1 · SAFE-7 — 규칙 동의(pending) 대기 환영 보류 · 역할 → 환영 순서 (ONYU-64)
+  // ──────────────────────────────────────────────────────
+  describe('SAFE-1 · SAFE-7 — 스크리닝 pending 환영 보류와 순서', () => {
+    const fullConfig = (): NewbieConfigDto =>
+      makeConfig({
+        welcomeEnabled: true,
+        welcomeChannelId: 'ch-1',
+        missionEnabled: true,
+        roleEnabled: true,
+        newbieRoleId: 'role-1',
+      });
+    const makeChannel = (send: Mock) => ({
+      isTextBased: () => true,
+      isDMBased: () => false,
+      guildId: 'guild-1',
+      send,
+    });
+
+    it('pending=true 로 입장하면 환영은 보내지 않고 미션 · 역할은 입장 시점에 처리한다(D2 (b))', async () => {
+      apiClient.getNewbieConfig.mockResolvedValue(fullConfig());
+      const send = vi.fn().mockResolvedValue(undefined);
+      discordClient.channels.fetch.mockResolvedValue(makeChannel(send));
+      const member = makeMember({ pending: true });
+
+      await handler.handleGuildMemberAdd(member);
+
+      expect(discordClient.channels.fetch).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+      expect(apiClient.sendMemberJoin).toHaveBeenCalledTimes(1);
+      expect(member.roles.add).toHaveBeenCalledWith('role-1');
+    });
+
+    it('pending=true 입장 뒤 처리 도중 규칙에 동의해(캐시 객체 갱신) pending 이 false 가 돼도 입장 경로는 환영을 보내지 않는다', async () => {
+      apiClient.getNewbieConfig.mockResolvedValue(fullConfig());
+      const send = vi.fn().mockResolvedValue(undefined);
+      discordClient.channels.fetch.mockResolvedValue(makeChannel(send));
+      const member = makeMember({ pending: true });
+      // discord.js 는 guildMemberUpdate 를 받으면 캐시된 같은 객체를 제자리에서 고친다 — 역할 부여 await 사이의 동의를 흉내 낸다
+      vi.mocked(member.roles.add).mockImplementation(async () => {
+        (member as unknown as { pending: boolean }).pending = false;
+        return member;
+      });
+
+      await handler.handleGuildMemberAdd(member);
+
+      expect(member.roles.add).toHaveBeenCalledWith('role-1');
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('pending=false 입장은 현행대로 즉시 환영을 보낸다(회귀 없음)', async () => {
+      apiClient.getNewbieConfig.mockResolvedValue(fullConfig());
+      const send = vi.fn().mockResolvedValue(undefined);
+      discordClient.channels.fetch.mockResolvedValue(makeChannel(send));
+
+      await handler.handleGuildMemberAdd(makeMember({ pending: false }));
+
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('역할 부여가 환영 발송보다 먼저 일어난다(SAFE-7)', async () => {
+      apiClient.getNewbieConfig.mockResolvedValue(fullConfig());
+      const order: string[] = [];
+      const send = vi.fn().mockImplementation(async () => {
+        order.push('welcome');
+      });
+      discordClient.channels.fetch.mockResolvedValue(makeChannel(send));
+      const member = makeMember({
+        pending: false,
+        roles: {
+          add: vi.fn().mockImplementation(async () => {
+            order.push('role');
+          }),
+        },
+      });
+
+      await handler.handleGuildMemberAdd(member);
+
+      expect(order).toEqual(['role', 'welcome']);
+    });
+
+    describe('handleScreeningPassed (guildMemberUpdate)', () => {
+      it('pending true → false 전이에서 환영을 1회 보내고 미션 · 역할은 다시 하지 않는다', async () => {
+        apiClient.getNewbieConfig.mockResolvedValue(fullConfig());
+        const send = vi.fn().mockResolvedValue(undefined);
+        discordClient.channels.fetch.mockResolvedValue(makeChannel(send));
+        const newMember = makeMember({ pending: false });
+
+        await handler.handleScreeningPassed(makeMember({ pending: true }), newMember);
+
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(apiClient.sendMemberJoin).not.toHaveBeenCalled();
+        expect(newMember.roles.add).not.toHaveBeenCalled();
+        expect(apiClient.upsertGuildMember).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['이전 상태 미상(partial · 재시작 — pending null)', null, false],
+        ['pending 누락으로 이전 값 유지(true → true)', true, true],
+        ['이미 통과한 멤버의 일반 갱신(false → false)', false, false],
+        ['역방향(false → true)', false, true],
+      ])(
+        '%s 이면 환영을 보내지 않고 설정도 조회하지 않는다',
+        async (_label, oldPending, newPending) => {
+          apiClient.getNewbieConfig.mockResolvedValue(fullConfig());
+          const send = vi.fn().mockResolvedValue(undefined);
+          discordClient.channels.fetch.mockResolvedValue(makeChannel(send));
+
+          await handler.handleScreeningPassed(
+            makeMember({ pending: oldPending }),
+            makeMember({ pending: newPending }),
+          );
+
+          expect(apiClient.getNewbieConfig).not.toHaveBeenCalled();
+          expect(send).not.toHaveBeenCalled();
+        },
+      );
+
+      it('봇 계정은 전이가 있어도 환영을 보내지 않는다', async () => {
+        apiClient.getNewbieConfig.mockResolvedValue(fullConfig());
+
+        await handler.handleScreeningPassed(
+          makeMember({ pending: true, user: { username: 'bot', bot: true } }),
+          makeMember({ pending: false, user: { username: 'bot', bot: true } }),
+        );
+
+        expect(apiClient.getNewbieConfig).not.toHaveBeenCalled();
+      });
+
+      it('welcomeEnabled=false 면 전이가 있어도 채널을 조회하지 않는다', async () => {
+        apiClient.getNewbieConfig.mockResolvedValue(
+          makeConfig({ welcomeEnabled: false, welcomeChannelId: 'ch-1' }),
+        );
+
+        await handler.handleScreeningPassed(
+          makeMember({ pending: true }),
+          makeMember({ pending: false }),
+        );
+
+        expect(discordClient.channels.fetch).not.toHaveBeenCalled();
+      });
+
+      it('설정 미존재(null)면 조용히 종료한다', async () => {
+        apiClient.getNewbieConfig.mockResolvedValue(null);
+
+        await handler.handleScreeningPassed(
+          makeMember({ pending: true }),
+          makeMember({ pending: false }),
+        );
+
+        expect(discordClient.channels.fetch).not.toHaveBeenCalled();
+        expect(apiClient.recordNewbieOnboardingFailure).not.toHaveBeenCalled();
+      });
     });
   });
 });

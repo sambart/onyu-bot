@@ -24,6 +24,8 @@ export const LEVEL_CONFIG_DEFAULTS = {
   leaderboardVisibility: 'GUILD_MEMBER',
   // U13 신규 — null = 길드 언어 기본 템플릿 (F-LVL-36)
   announceTemplate: null,
+  // U14 신규 — 월간 TOP 자동 게시(F-LVL-41) 기본 꺼짐 opt-in. 채널·마커는 null 기본이라 상수 없음
+  monthlyDigestEnabled: false,
 } as const;
 
 /** 증분형 곡선 기본 파라미터 — 레벨 n→n+1 증분 XP = a*n² + b*n + c */
@@ -47,7 +49,7 @@ export function createLevelConfigDefaults() {
 /**
  * DTO/폼 전용 완전 기본값(호출마다 새 인스턴스) — `curveType`/`curveParams` 불포함(19키 고정,
  * U7에서 anti-AFK 6키 추가로 8키→14키, U10에서 가시성·No-XP 역할 2키 추가로 14키→16키,
- * U13에서 배율 2키·공지 템플릿 1키 추가로 16키→19키).
+ * U13에서 배율 2키·공지 템플릿 1키 추가로 16키→19키, U14에서 월간 자동 게시 2키 추가로 19키→21키).
  * `LevelConfigDto`는 U4 UI 미노출 필드(curveType/curveParams)를 의도적으로 제외한 타입이므로
  * `createLevelConfigDefaults()`(엔티티용, curveType/curveParams 포함)를 재사용하면 안 된다.
  * ⚠️ **반복 지적된 누락 지점**: 이 함수는 스프레드가 아니라 필드를 하나씩 나열하는 구조라서,
@@ -77,6 +79,9 @@ export function createLevelConfigDtoDefaults(): Omit<LevelConfigDto, 'roleGrantW
     channelMultipliers: [],
     roleMultipliers: [],
     announceTemplate: LEVEL_CONFIG_DEFAULTS.announceTemplate,
+    // U14 신규 — 월간 TOP 자동 게시 2키(F-LVL-41). 마커(monthlyDigestLastMonthKey)는 DTO 에 없다
+    monthlyDigestEnabled: LEVEL_CONFIG_DEFAULTS.monthlyDigestEnabled,
+    monthlyDigestChannelId: null,
   };
 }
 

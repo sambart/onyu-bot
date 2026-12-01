@@ -209,9 +209,10 @@ describe('BotApiClientService.getAdminAssistRecommendation — 실 axios/실 서
       closeServer = close;
       const service = makeService(baseURL);
 
-      const startedAt = Date.now();
+      // 경과는 단조 시계로 잰다 — Date.now() 는 호스트 시계 보정(역행)에 흔들린다(ONYU-216 · 셀프호스트 F3).
+      const startedAt = performance.now();
       const result = await service.getAdminAssistRecommendation(BASE_OPTIONS);
-      const elapsedMs = Date.now() - startedAt;
+      const elapsedMs = performance.now() - startedAt;
 
       expect(result).toEqual({ ok: false, reason: 'error' });
       // 🔒 핵심 단언 — per-request 타임아웃(MOCK_TIMEOUT_MS)이 실제로 axios 에 전달·집행됐다는

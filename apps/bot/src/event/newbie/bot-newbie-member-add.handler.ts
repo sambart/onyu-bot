@@ -21,6 +21,7 @@ import {
   Client,
   EmbedBuilder,
   type GuildMember,
+  type PartialGuildMember,
   PermissionFlagsBits,
 } from 'discord.js';
 
@@ -45,10 +46,11 @@ interface SendWelcomeEmbedParams {
 }
 
 /**
- * Discord guildMemberAdd 이벤트를 수신하여 신입 온보딩을 처리한다.
- * - 환영인사: Bot에서 직접 Discord 메시지 전송 (GuildMember 필요)
+ * Discord guildMemberAdd 이벤트를 수신하여 신입 온보딩을 처리한다 (순서: 미션 → 역할 → 환영).
  * - 미션 생성: API에 위임
  * - 역할 부여: Bot에서 직접 Discord API 호출 후 API에 통보
+ * - 환영인사: Bot에서 직접 Discord 메시지 전송 (GuildMember 필요). 규칙 동의 대기(pending) 멤버는
+ *   guildMemberUpdate 의 통과 전이에서 보낸다(F-NEWBIE-001-SAFE-1)
  */
 @Injectable()
 export class BotNewbieMemberAddHandler {
@@ -62,6 +64,10 @@ export class BotNewbieMemberAddHandler {
   @On('guildMemberAdd')
   async handleGuildMemberAdd(member: GuildMember): Promise<void> {
     const guildId = member.guild.id;
+    // 입장 시점의 규칙 동의 대기 여부를 고정한다 — discord.js 는 guildMemberUpdate 때 캐시된 같은 GuildMember 를
+    // 제자리에서 고치므로, 아래 await 들 사이에 동의하면 4단계에서 false 를 읽어 통과 전이(handleScreeningPassed)와
+    // 함께 환영을 2회 보낸다(v1.97.0 릴리즈 리뷰).
+    const wasPendingOnJoin = member.pending === true;
 
     // guild-member upsert (newbie 설정과 무관하게 항상 실행)
     try {
@@ -97,16 +103,10 @@ export class BotNewbieMemberAddHandler {
     }
     const config = lookup.config;
 
-    // 2. 환영인사 (Bot에서 직접 Discord 메시지 전송) — 자체 try/catch 보유
-    if (config.welcomeEnabled && config.welcomeChannelId) {
-      await this.sendWelcomeMessage(member, config);
-    }
+    // P2: 2(미션 생성) · 3(역할 부여) · 4(환영)는 개별 try/catch 로 격리한다 — API 실패가 rethrow(HTTP 500)
+    // 되므로 하나로 묶으면 미션 생성 실패가 역할 부여까지 막는 회귀가 생긴다.
 
-    // P2: 3(미션 생성)과 4(역할 부여)를 개별 try/catch로 격리한다.
-    // API가 실패를 rethrow(HTTP 500)하게 되었으므로, 하나의 try/catch로 묶으면
-    // 미션 생성 실패가 역할 부여(step 4)까지 막는 회귀가 발생한다.
-
-    // 3. 미션 생성 (API 호출)
+    // 2. 미션 생성 (API 호출) — 스크리닝 대기(pending) 여부와 무관하게 입장 시점에 처리한다(SAFE-1 D2 (b)).
     if (config.missionEnabled) {
       try {
         await this.apiClient.sendMemberJoin({
@@ -122,9 +122,44 @@ export class BotNewbieMemberAddHandler {
       }
     }
 
-    // 4. 역할 부여 (Bot에서 직접 Discord API 호출) — 자체 try/catch 보유
+    // 3. 역할 부여 (Bot에서 직접 Discord API 호출) — 자체 try/catch 보유
     if (config.roleEnabled && config.newbieRoleId) {
       await this.assignRole(member, config.newbieRoleId, guildId);
+    }
+
+    // 4. 환영 — 역할 뒤(SAFE-7: 신입 역할 전용 채널 가시성) · 규칙 동의 대기면 통과 전이에서(SAFE-1 handleScreeningPassed).
+    if (config.welcomeEnabled && config.welcomeChannelId && !wasPendingOnJoin) {
+      await this.sendWelcomeMessage(member, config);
+    }
+  }
+
+  /**
+   * F-NEWBIE-001-SAFE-1 — 규칙 동의(멤버십 스크리닝) 통과 시점에 보류했던 환영을 1회 보낸다.
+   * 신호는 캐시된 이전 상태의 `pending === true` → 새 상태 `pending === false` 전이 하나뿐이다.
+   * 이전 상태가 캐시에 없거나(봇 재시작 · partial — pending null) 페이로드에 pending 이 빠져
+   * discord.js 가 이전 값을 유지한 경우는 전이가 아니므로 보내지 않는다 — 중복 발송보다 누락이 낮은 심각도.
+   * 미션 · 역할은 입장 시점에 이미 처리했으므로 여기서는 환영만 다룬다(D2 (b)).
+   */
+  @On('guildMemberUpdate')
+  async handleScreeningPassed(
+    oldMember: GuildMember | PartialGuildMember,
+    newMember: GuildMember,
+  ): Promise<void> {
+    if (oldMember.pending !== true || newMember.pending !== false) return;
+    // user 캐시 부재 방어 — bot-member-update.handler.ts 와 같은 가드. 봇 계정은 온보딩 대상이 아니다.
+    if (!newMember.user || newMember.user.bot) return;
+
+    const lookup = await lookupConfigWithRetry<NewbieConfigDto>(() =>
+      this.apiClient.getNewbieConfig(newMember.guild.id),
+    );
+    if (lookup.status === 'none') return;
+    if (lookup.status === 'failed') {
+      this.handleConfigLookupFailure(newMember, lookup.error);
+      return;
+    }
+    const config = lookup.config;
+    if (config.welcomeEnabled && config.welcomeChannelId) {
+      await this.sendWelcomeMessage(newMember, config);
     }
   }
 

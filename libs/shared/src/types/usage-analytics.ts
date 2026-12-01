@@ -1,4 +1,5 @@
 import { isOneOf } from '../helpers/is-one-of';
+import type { ReportActionKey } from './report-pipeline';
 
 /** Bot → API 커맨드 사용 수집 payload — 유저 ID·인자 미포함 (개인 미식별 🔒) */
 export interface CommandUsedDto {
@@ -166,7 +167,7 @@ export const AUTO_ACTION_DOMAINS = [
 ] as const;
 export type AutoActionDomain = (typeof AUTO_ACTION_DOMAINS)[number];
 
-/** 액션 화이트리스트 15종(도메인 간 재사용 있음) — auto_action_daily.action varchar(24) */
+/** 액션 화이트리스트 17종(도메인 간 재사용 있음) — auto_action_daily.action varchar(24) */
 export const AUTO_ACTION_TYPES = [
   'repost',
   'apply',
@@ -179,6 +180,9 @@ export const AUTO_ACTION_TYPES = [
   'role-expired-removed',
   'announced',
   'auto-role-added',
+  // 비활동 자동 역할 교체·복귀 회수 계측(2026-11-30, ONYU-212, F-USAGE-040)
+  'auto-role-removed',
+  'auto-role-revoked',
   // welcome CANVAS→EMBED 강등 계측(2026-09-21) — welcome-sent(총 발송, 하위호환 유지)와
   // 별도로 CANVAS 시도의 성공/강등을 구분해 분모/분자를 만든다.
   'welcome-canvas-sent',
@@ -192,9 +196,9 @@ export const AUTO_ACTION_TYPES = [
 export type AutoActionType = (typeof AUTO_ACTION_TYPES)[number];
 
 /**
- * 도메인별 허용 액션 맵 — 16개 유효 조합의 유일 정본(F-USAGE-035 표).
+ * 도메인별 허용 액션 맵 — 18개 유효 조합의 유일 정본(F-USAGE-035 표).
  * 목록 밖 조합은 AutoActionUsageService.record()가 Redis 미접근 + 경고 로그만 남기고 drop 한다
- * (카디널리티 방어선, F-USAGE-044 — 하루 최대 활성 키 수 = 16 × 활성 길드 수).
+ * (카디널리티 방어선, F-USAGE-044 — 하루 최대 활성 키 수 = 18 × 활성 길드 수).
  */
 export const AUTO_ACTION_ALLOWED: Record<AutoActionDomain, readonly AutoActionType[]> = {
   'sticky-message': ['repost'],
@@ -211,7 +215,7 @@ export const AUTO_ACTION_ALLOWED: Record<AutoActionDomain, readonly AutoActionTy
     'mission-board-failed',
   ],
   level: ['role-granted', 'announced'],
-  'inactive-member': ['auto-role-added'],
+  'inactive-member': ['auto-role-added', 'auto-role-removed', 'auto-role-revoked'],
 };
 
 /**
@@ -307,4 +311,26 @@ export function isColorSchemeSurface(value: unknown): value is ColorSchemeSurfac
 /** scheme 값이 화이트리스트 멤버인지 판정하는 타입 가드 */
 export function isColorScheme(value: unknown): value is ColorScheme {
   return typeof value === 'string' && isOneOf(COLOR_SCHEMES, value);
+}
+
+// ── AI 리포트 운영 액션 클릭 계측 (REPORT-ACTION-CLICK, ONYU-83, F-USAGE-075~078) ──
+
+/**
+ * 클릭이 일어난 웹 표면 화이트리스트 — report_action_click_daily.surface varchar(10).
+ * `panel`: AI 인사이트 패널 · 리포트 하단의 액션 버튼 목록(`AiInsightActions`) /
+ * `report`: 구조화 리포트 "권장 조치" 근거 행에 병합된 링크(`AiInsightReportView`).
+ * 키는 추가만 한다(주간 Embed 링크 도착 집계가 생기면 표면을 더한다).
+ */
+export const REPORT_ACTION_CLICK_SURFACES = ['panel', 'report'] as const;
+export type ReportActionClickSurface = (typeof REPORT_ACTION_CLICK_SURFACES)[number];
+
+/** Web(api route) → API 운영 액션 클릭 수집 payload — 길드·유저 완전 미식별: date + actionKey + surface 만 저장 🔒 */
+export interface ReportActionClickDto {
+  actionKey: ReportActionKey;
+  surface: ReportActionClickSurface;
+}
+
+/** surface 값이 화이트리스트 멤버인지 판정하는 타입 가드 */
+export function isReportActionClickSurface(value: unknown): value is ReportActionClickSurface {
+  return typeof value === 'string' && isOneOf(REPORT_ACTION_CLICK_SURFACES, value);
 }

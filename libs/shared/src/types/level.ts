@@ -89,6 +89,51 @@ export function isLeaderboardMetric(value: unknown): value is LeaderboardMetric 
 }
 
 /**
+ * 리더보드 기간 선택값(U14, F-LVL-39). `all`=전체 누적, `current`=이번 달(KST), `previous`=지난 달.
+ * 월간(`current`/`previous`)은 `metric=xp` 일 때만 의미가 있으며 Server Pro 기능이다.
+ */
+export const LEADERBOARD_PERIOD_VALUES = ['all', 'current', 'previous'] as const;
+export type LeaderboardPeriod = (typeof LEADERBOARD_PERIOD_VALUES)[number];
+
+/** 지원하는 기간 값인지 검사하는 타입 가드 — 호출자는 false 일 때 `'all'` 로 폴백한다(400 아님). */
+export function isLeaderboardPeriod(value: unknown): value is LeaderboardPeriod {
+  return typeof value === 'string' && isOneOf(LEADERBOARD_PERIOD_VALUES, value);
+}
+
+/**
+ * 월간 XP 집계 시작 월(KST `YYYY-MM`, F-LVL-39). 월 집계는 소급하지 않으므로 이 달 이전은 데이터가 없고,
+ * 이 달은 배포 시점부터 쌓인 부분 집계다. main 배포 월이 다르면 릴리즈 턴에 정정한다.
+ */
+export const MONTHLY_XP_TRACKING_START_MONTH = '2026-12';
+
+/** 월간 집계 범위 — `partial` = 집계 시작 월 이전 또는 시작 월(부분 집계), `full` = 이후 */
+export type LeaderboardPeriodCoverage = 'full' | 'partial';
+
+/** 리더보드 닉네임 검색어 최소 길이(trim 후). 미만이면 검색 모드가 아니라 기존 목록 그대로(F-LVL-42). */
+export const LEADERBOARD_SEARCH_MIN_LENGTH = 2;
+
+/** 리더보드 닉네임 검색어 최대 길이. 초과분은 절단한다(400 아님). */
+export const LEADERBOARD_SEARCH_MAX_LENGTH = 32;
+
+/**
+ * 검색 입력 원문을 코드포인트 {@link LEADERBOARD_SEARCH_MAX_LENGTH} 개로 자른다(UTF-16 단위가 아니라 이모지 등을
+ * 반으로 가르지 않는다). 입력창 제한 · 딥링크 초기화 · 서버 정규화가 같은 기준을 쓰도록 단일 출처로 둔다.
+ */
+export function clampLeaderboardSearchInput(raw: string): string {
+  return Array.from(raw).slice(0, LEADERBOARD_SEARCH_MAX_LENGTH).join('');
+}
+
+/**
+ * 검색어 정규화 — trim 후 {@link LEADERBOARD_SEARCH_MAX_LENGTH} 자로 절단하고, 최소 길이 미만이면 `null`
+ * (= 검색 모드 아님). api 컨트롤러와 web 입력이 같은 규칙을 쓴다.
+ */
+export function normalizeLeaderboardSearchQuery(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const normalized = clampLeaderboardSearchInput(raw.trim()).trim();
+  return Array.from(normalized).length >= LEADERBOARD_SEARCH_MIN_LENGTH ? normalized : null;
+}
+
+/**
  * 지표 탭(voice/message) 집계 창 길이(일). KST 기준 오늘 포함 고정 창이며 Pro 기간 필터가 아니다
  * (premium-policy §4.2·§5).
  */
@@ -164,6 +209,13 @@ export interface LevelConfigDto {
    * `null` = 길드 언어 기본 템플릿 (F-LVL-36). 저장 시 생략하면 기존값 유지, `null`/빈 문자열이면 기본 복귀.
    */
   announceTemplate: string | null;
+  /**
+   * 월간 TOP 10 자동 게시 on/off (F-LVL-41, Server Pro). 켜는 저장(false→true)만 검증한다 —
+   * 채널 필수 · 가시성 `GUILD_MEMBER` · 해금. 저장 시 생략하면 기존값 유지.
+   */
+  monthlyDigestEnabled: boolean;
+  /** 자동 게시 채널 ID(텍스트 · 공지 채널). `null` = 미지정. 저장 시 생략하면 기존값 유지. */
+  monthlyDigestChannelId: string | null;
 }
 
 /** 채널 XP 배율 1건 (F-LVL-35). multiplier 는 소수 표현 0.1~5.0, 0.1 단위(정규화값). */
@@ -294,6 +346,11 @@ export interface LevelLeaderboardEntry {
    * 서버가 해금 AND showPlusOnLeaderboard 일 때만 채우며, 익명 행(타인 조회)은 항상 생략.
    */
   plusHighlight?: { grade: PlusBadgeGrade | null };
+  /**
+   * U14(F-LVL-39) — 해당 기간(`period≠all`) 확정 XP 증분 합. `period=all` 이면 키 생략(응답 바이트 동일).
+   * 월 행이 없는 멤버는 `0`, 수동 감산 조정으로 음수가 될 수 있다. `rank` 는 이 값 기준.
+   */
+  periodXp?: number;
 }
 
 /** 리더보드 응답 루트 (결정 A: 에코형 — `page`/`limit` 요청값 에코 포함) */
@@ -326,6 +383,17 @@ export interface LevelLeaderboardResponse {
    * 식별 불가·비활성·가시성 거부면 `null`.
    */
   myRank: number | null;
+  /** U14 신규 — 적용된 기간 에코. `period≠all` 일 때만 존재(생략 = 전체 누적, 응답 바이트 동일) */
+  period?: Exclude<LeaderboardPeriod, 'all'>;
+  /** U14 신규 — 월 키 `'YYYY-MM'`(KST). `period≠all` 일 때만 */
+  periodKey?: string;
+  /** U14 신규 — 집계 범위. `period≠all` 일 때만 */
+  periodCoverage?: LeaderboardPeriodCoverage;
+  /**
+   * U14(F-LVL-42) — 검색 모드일 때만: 닉네임 검색에 일치한 인원 총수. 이때 `total` 은 모집단 총원 그대로,
+   * `users[].rank` 는 전체 모집단 기준 절대 순위이고 `page`/`limit` 은 일치 결과에 적용된다. 그 외 키 생략.
+   */
+  matchedTotal?: number;
 }
 
 // ── Discord 고위험 권한 비트 (레벨 역할 자동 부여 안전장치 §5.2) ──
