@@ -406,11 +406,28 @@ export interface ServerBuildProgressSummary {
   revertBlockedReason: ServerBuildRevertBlockedReason | null;
 }
 
+/** 설계 결과 채널과 연결할 Onyu 설정 대상(F-181). 값 목록 정본은 `SERVER_BUILD_WIRING_TARGETS`. */
+export type ServerBuildWiringTarget =
+  | 'auto_channel_entry'
+  | 'welcome_channel'
+  | 'weekly_report_channel';
+
+/** E17 배선 힌트 — Discord ID · 멤버 정보 없음(F-158). */
+export interface ServerBuildWiringSuggestion {
+  target: ServerBuildWiringTarget;
+  /** 원장 params.name — 이름 고치기 반영값 */
+  channelName: string;
+  /** 웹 설정 화면 상대 경로(길드 ID 치환 완료) */
+  settingsLink: string;
+}
+
 export interface ServerBuildProgress extends ServerBuildProgressSummary {
   buildId: string;
   status: ServerBuildProgressStatus;
   /** 원장 전체 · seq 순 — 접지 않는다 */
   ops: ServerBuildProgressOp[];
+  /** 종결(applied · partial · reverted) 템플릿 빌드에서만 — 없으면 필드 생략(additive) */
+  wiringSuggestions?: ServerBuildWiringSuggestion[];
 }
 
 /** E16 요청 바디 — 연산을 보낼 길이 없다(실행은 저장된 plan 에서만). */

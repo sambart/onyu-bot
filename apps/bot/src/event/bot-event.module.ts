@@ -6,6 +6,7 @@ import { BotAutoChannelControlHandler } from './auto-channel/bot-auto-channel-co
 import { BotAutoChannelInteractionHandler } from './auto-channel/bot-auto-channel-interaction.handler';
 import { BotChannelStateHandler } from './channel/bot-channel-state.handler';
 import { BotDuoChemistryInteractionHandler } from './friend/bot-duo-chemistry-interaction.handler';
+import { BotGuildLocaleAutoSaveHandler } from './guild-locale/bot-guild-locale-auto-save.handler';
 import { BotGuildCreateHandler } from './guild-member/bot-guild-create.handler';
 import { BotGuildMemberSyncHandler } from './guild-member/bot-guild-member-sync.handler';
 import { BotMemberRemoveHandler } from './guild-member/bot-member-remove.handler';
@@ -60,6 +61,8 @@ import { BotVoiceSyncHandler } from './voice/bot-voice-sync.handler';
     BotUserUpdateHandler,
     BotCommandUsageHandler,
     BotGuildLifecycleHandler,
+    // 서버 언어 자동 저장 — guildCreate 설치 신호(ONYU-231)
+    BotGuildLocaleAutoSaveHandler,
     // Guild Role
     BotGuildRoleSyncHandler,
     BotGuildRoleCreateHandler,

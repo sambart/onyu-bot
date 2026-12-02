@@ -8,8 +8,10 @@
  * develop 이 en 봇 키를 추가하면 pt·ja 두 coverage spec 이 함께 실패한다. 번역 파이프라인이 채우기
  * 전까지 두 파일(`bot-i18n-pt-coverage.spec.ts`, 이 파일)의 pending 목록을 함께 갱신해야 한다.
  *
- * - 누락 키 집합이 정확히 관리도우미 표면 밖 키(`commands.adminAssist*`, 계획 §2-4 · Q8)와 같다.
- *   그 외 키가 빠지면(번역 회귀) 이 spec 이 실패한다. 반대로 관리도우미 키가 ja 에 생기면(Q1 결정 위반) 실패한다.
+ * - 관리도우미 키(`commands.adminAssist*`)를 뺀 나머지 누락 키 집합이 번역 대기 키와 정확히 같다.
+ *   그 외 키가 빠지면(번역 회귀) 이 spec 이 실패한다.
+ * - 관리도우미 정적 문구는 2026-12-01 D2 (c) 로 2군 번역 표면에 편입됐다(ONYU-232 — Q1 번복). 주간 배치가
+ *   채우기 전에는 en 폴백이고 채운 뒤에는 ja 값이다 — 두 상태를 모두 허용한다(2군 값을 en 으로 고정 단언 금지).
  * - `inactive` 는 en 이 빈 객체라 ja 파일이 없다(계획 §0 ①).
  * - 법률 키(`privacy.`·`terms.`)는 봇 표면에 존재하지 않으며 ja 에도 없다(정책 `exclude.legal`).
  * - 웹 노출(`ja/web/` 없음 — 2단계)은 ja 는 1단계에서 웹 숨김이라 `web-locale-exposure.test.ts` 가 맡는다.
@@ -60,39 +62,42 @@ function missingKeys(): string[] {
   return missing.sort();
 }
 
+function isAdminAssistKey(qualifiedKey: string): boolean {
+  return qualifiedKey.startsWith(`${ADMIN_ASSIST_NAMESPACE}.${ADMIN_ASSIST_KEY_PREFIX}`);
+}
+
+/** en 기준 관리도우미 키(`commands.adminAssist*`) — 2군 번역 표면 안이지만 배치 전에는 비어 있을 수 있다. */
+function adminAssistKeys(): string[] {
+  return Object.keys(load('en', ADMIN_ASSIST_NAMESPACE) ?? {})
+    .map((key) => `${ADMIN_ASSIST_NAMESPACE}.${key}`)
+    .filter(isAdminAssistKey)
+    .sort();
+}
+
 describe('ja 봇 JSON 완결성', () => {
-  it('en 대비 누락 키가 관리도우미 표면 밖 키(commands.adminAssist*) ∪ 번역 대기 키와 정확히 일치한다', () => {
-    const enCommands = load('en', ADMIN_ASSIST_NAMESPACE) ?? {};
-    const expected = Object.keys(enCommands)
-      .filter((key) => key.startsWith(ADMIN_ASSIST_KEY_PREFIX))
-      .map((key) => `${ADMIN_ASSIST_NAMESPACE}.${key}`)
-      .sort();
-
-    // 개수는 고정하지 않는다(adminAssist 키 추가마다 깨짐) — 접두사 오타로 빈 목록이 되는 것만 막는다
-    expect(expected.length).toBeGreaterThan(0);
-    expect(missingKeys()).toEqual([...expected, ...JA_PENDING_TRANSLATION_KEYS].sort());
+  it('관리도우미 키(commands.adminAssist*)를 뺀 en 대비 누락 키가 번역 대기 키와 정확히 일치한다', () => {
+    // 관리도우미 키는 번역됐거나(ja 값) 아직 없거나(en 폴백) 둘 다 허용한다(ONYU-232) — 있는 값의 빈 값 ·
+    // 플레이스홀더는 아래 공통 단언이 잡는다. 접두사 오타로 키 집합이 비는 것만 막는다(개수는 고정하지 않음)
+    expect(adminAssistKeys().length).toBeGreaterThan(0);
+    expect(missingKeys().filter((key) => !isAdminAssistKey(key))).toEqual(
+      [...JA_PENDING_TRANSLATION_KEYS].sort(),
+    );
   });
 
-  it('ja 에 관리도우미 키(adminAssist*)가 없다 — 정적 문구는 en 폴백(Q1)', () => {
-    const jaCommands = load('ja', ADMIN_ASSIST_NAMESPACE) ?? {};
+  // 고정 숫자는 번역 PR·1군 키 추가마다 깨져 en 총수에서 파생한다
+  it('번역 대상 키가 모두 번역돼 있다(관리도우미 밖 en 총수 − 번역 대기 키)', () => {
+    const countOutsideAdminAssist = (locale: string): number =>
+      BOT_NAMESPACES.reduce(
+        (sum, ns) =>
+          sum +
+          Object.keys(load(locale, ns) ?? {}).filter((key) => !isAdminAssistKey(`${ns}.${key}`))
+            .length,
+        0,
+      );
 
-    expect(
-      Object.keys(jaCommands).filter((key) => key.startsWith(ADMIN_ASSIST_KEY_PREFIX)),
-    ).toEqual([]);
-  });
-
-  it('번역 대상 키가 모두 번역돼 있다(en 총수 − 관리도우미 24키 − 번역 대기 키)', () => {
-    const enTotal = BOT_NAMESPACES.reduce(
-      (sum, ns) => sum + Object.keys(load('en', ns) ?? {}).length,
-      0,
+    expect(countOutsideAdminAssist('ja')).toBe(
+      countOutsideAdminAssist('en') - JA_PENDING_TRANSLATION_KEYS.length,
     );
-    const translatedCount = BOT_NAMESPACES.reduce(
-      (sum, ns) => sum + Object.keys(load('ja', ns) ?? {}).length,
-      0,
-    );
-
-    // 관리도우미 키 24 = 17 + F-124 결정론 안내 3키(adminAssistDeterministic*) + F-135 화면 안내 3키(adminAssistScreen*) + ONYU-196 AI 안내 1키(adminAssistAiNotice) — 정적 문구라 ja 는 en 폴백(Q1)
-    expect(translatedCount).toBe(enTotal - 24 - JA_PENDING_TRANSLATION_KEYS.length);
   });
 
   it('ja 에 en 에 없는 과잉 키가 없다', () => {

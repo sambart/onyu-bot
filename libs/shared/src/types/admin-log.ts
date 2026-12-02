@@ -1,3 +1,8 @@
+import type {
+  WeeklyReportFailureReason,
+  WeeklyReportMissingPermission,
+} from '../constants/weekly-report-failure-reason';
+
 /**
  * 관리 로그 채널 공유 계약 (F-ADMIN-LOG-001~011).
  * 정본: docs/plans/guild-admin-log-channel.md §3 "PII 불변식을 타입으로 봉인하는 방법".
@@ -78,7 +83,12 @@ export interface AdminLogPayloadMap {
   newbie_role_expired: { successCount: number; failCount: number };
   level_role_grant_failed: { failCount: number };
   newbie_onboarding_failed: { memberId: string; kind: NewbieOnboardingFailureKind };
-  weekly_report_failed: { sendStatus: 'failed' | 'collect_failed' | 'skipped_no_channel' };
+  weekly_report_failed: {
+    sendStatus: 'failed' | 'collect_failed' | 'skipped_no_channel';
+    /** ONYU-247 — 사전 확인 · 발송 단계에서 판정된 경우만 */
+    failureReason?: WeeklyReportFailureReason;
+    missingPermissions?: WeeklyReportMissingPermission[];
+  };
   weekly_report_auto_disabled: Record<string, never>;
   llm_quota_warning: {
     scope: AdminLogQuotaScope;

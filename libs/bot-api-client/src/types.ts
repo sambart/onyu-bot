@@ -112,7 +112,7 @@ export interface NewbieConfigDto {
   roleDurationDays: number | null;
   /**
    * 서수 변수 `{memberCountOrdinal}` 포맷용 길드 로케일. optional — 신 봇 + 구 API(배포 순서 역전) 시
-   * undefined 이므로 봇은 `WELCOME_ORDINAL_LOCALE_FALLBACK`(ko)로 폴백한다.
+   * undefined 이므로 봇은 `resolveServerLocale`(미지정 → en)로 폴백한다.
    */
   guildLocale?: SupportedLocale;
 }
@@ -663,6 +663,13 @@ export interface BotRolePanelConfigDto {
 /** GET /bot-api/locale/user/:userId 응답 — 🔒 `?? 'en'` 폴백 없음 */
 export interface UserLocaleResponse {
   locale: SupportedLocale | null;
+}
+
+/** POST /bot-api/locale/guild/:guildId/auto 응답 — `locale` 은 저장했을 때만 값 */
+export interface GuildLocaleAutoSaveResponse {
+  saved: boolean;
+  locale: SupportedLocale | null;
+  reason: 'saved' | 'not_signal' | 'already_set';
 }
 
 // ── Common ──

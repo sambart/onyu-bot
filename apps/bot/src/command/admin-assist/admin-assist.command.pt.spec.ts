@@ -1,14 +1,16 @@
 /**
- * 관리도우미 pt interaction — 정적 문구는 en 을 유지한다(docs/plans/i18n-pt-br-bot.md §2-5·§2-6 Q1).
+ * 관리도우미 pt interaction — 정적 문구는 pt 로 조회한다(ONYU-232, 2026-12-01 D2 (c) — Q1 번복).
  *
- * 질의 언어 판정·작성 언어 결정이 1군(ko/en) 전용으로 설계돼 있어, 정적 문구만 pt 로 만들면 LLM 해석(en)과
- * 섞인 응답이 된다. 따라서 `commands.adminAssist*` 키는 pt 파일에 없고(`bot-i18n-pt-coverage.spec.ts`),
- * pt interaction 에서도 en 문구로 폴백한다. 공용 `errors.*` 는 표면 밖이 아니므로 pt 로 나온다.
- * 이 spec 은 의도된 동작이다 — 관리도우미 "2군 지원" 트랙이 열리면 의도적으로 갱신한다.
+ * 원래 결정(docs/plans/i18n-pt-br-bot.md §2-5·§2-6 Q1)은 정적 문구를 en 으로 두는 것이었으나, 관리도우미가
+ * 첫 화면 동선의 중심이 되면서 정적 문구를 2군 번역 표면에 편입했다. AI 답변 언어는 현행 ko · en 그대로다.
+ * `commands.adminAssist*` 의 pt 값은 주간 번역 배치가 채운다 — 채우기 전에는 en 폴백, 채운 뒤에는 pt 값이다.
+ * 이 spec 은 두 상태를 모두 허용한다(2군 값을 en 으로 고정 단언하지 않는다 — ONYU-226 관례).
  */
 import type { AdminAssistRecommendationResult, BotApiClientService } from '@onyu/bot-api-client';
 import type { AdminAssistRecommendResponse } from '@onyu/shared';
 import type { ChatInputCommandInteraction } from 'discord.js';
+import * as fs from 'fs';
+import * as path from 'path';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -16,6 +18,15 @@ import { LocaleResolverService } from '../../common/application/locale-resolver.
 import { AdminAssistCommand } from './admin-assist.command';
 import { AdminAssistCommandDto } from './admin-assist.dto';
 import { buildAdminAssistEmbed } from './admin-assist-embed.builder';
+
+/** pt 봇 commands 원본 — 관리도우미 키는 배치 전이면 없다. */
+// 로케일 JSON 은 평탄한 문자열 객체다 — 구조 위반은 bot-i18n-pt-coverage.spec.ts 가 잡는다
+const PT_COMMANDS = JSON.parse(
+  fs.readFileSync(
+    path.resolve(__dirname, '../../../../../libs/i18n/locales/pt/bot/commands.json'),
+    'utf-8',
+  ),
+) as Record<string, string | undefined>;
 
 const GUILD_ID = 'guild-1';
 const USER_ID = 'user-1';
@@ -56,7 +67,7 @@ const LLM_ERROR_RESPONSE: AdminAssistRecommendResponse = {
   },
 };
 
-describe('AdminAssistCommand — pt-BR interaction (Q1: 정적 문구 en 유지)', () => {
+describe('AdminAssistCommand — pt-BR interaction (정적 문구 pt 조회 · 미번역이면 en 폴백)', () => {
   let command: AdminAssistCommand;
   let i18n: BotI18nService;
   let apiClient: { getAdminAssistRecommendation: Mock };
@@ -74,7 +85,7 @@ describe('AdminAssistCommand — pt-BR interaction (Q1: 정적 문구 en 유지)
     );
   });
 
-  it('i18n 조회: pt 로 adminAssist* 키를 조회하면 en 문구가 나온다(pt 값 없음 → en 폴백)', () => {
+  it('i18n 조회: pt 로 adminAssist* 키를 조회하면 pt 값이거나(번역됨) en 문구다(미번역 → en 폴백)', () => {
     for (const key of [
       'adminAssistError',
       'adminAssistQuotaExhausted',
@@ -82,12 +93,12 @@ describe('AdminAssistCommand — pt-BR interaction (Q1: 정적 문구 en 유지)
     ]) {
       const resolved = i18n.t('pt', `commands.${key}`);
 
-      expect(resolved).toBe(i18n.t('en', `commands.${key}`));
+      expect(resolved).toBe(PT_COMMANDS[key] ?? i18n.t('en', `commands.${key}`));
       expect(resolved).not.toBe(`commands.${key}`);
     }
   });
 
-  it('쿼터 소진 안내가 en 문구다', async () => {
+  it('쿼터 소진 안내가 pt 로케일 문구다', async () => {
     apiClient.getAdminAssistRecommendation.mockResolvedValue({
       ok: false,
       reason: 'quota_exhausted',
@@ -97,22 +108,22 @@ describe('AdminAssistCommand — pt-BR interaction (Q1: 정적 문구 en 유지)
     await command.onAdminAssist(interaction, new AdminAssistCommandDto());
 
     expect(interaction.editReply).toHaveBeenCalledWith({
-      content: i18n.t('en', 'commands.adminAssistQuotaExhausted'),
+      content: i18n.t('pt', 'commands.adminAssistQuotaExhausted'),
     });
   });
 
-  it('API 예외 시 오류 안내가 en 문구다', async () => {
+  it('API 예외 시 오류 안내가 pt 로케일 문구다', async () => {
     apiClient.getAdminAssistRecommendation.mockRejectedValue(new Error('network'));
     const interaction = makeInteraction();
 
     await command.onAdminAssist(interaction, new AdminAssistCommandDto());
 
     expect(interaction.editReply).toHaveBeenCalledWith({
-      content: i18n.t('en', 'commands.adminAssistError'),
+      content: i18n.t('pt', 'commands.adminAssistError'),
     });
   });
 
-  it('llm_error 응답 Embed 의 설명이 en 문구다', () => {
+  it('llm_error 응답 Embed 의 설명이 pt 로케일 문구다', () => {
     const embed = buildAdminAssistEmbed(LLM_ERROR_RESPONSE, {
       locale: 'pt',
       i18n,
@@ -120,10 +131,10 @@ describe('AdminAssistCommand — pt-BR interaction (Q1: 정적 문구 en 유지)
       guildId: GUILD_ID,
     });
 
-    expect(embed.toJSON().description).toBe(i18n.t('en', 'commands.adminAssistError'));
+    expect(embed.toJSON().description).toBe(i18n.t('pt', 'commands.adminAssistError'));
   });
 
-  it('공용 errors.* (DM·권한 없음)는 표면 밖이 아니므로 pt 로 안내한다', async () => {
+  it('공용 errors.* (DM·권한 없음)는 pt 로 안내한다', async () => {
     const dm = makeInteraction({ guildId: null });
     const noPermission = makeInteraction({
       memberPermissions: { has: vi.fn().mockReturnValue(false) },

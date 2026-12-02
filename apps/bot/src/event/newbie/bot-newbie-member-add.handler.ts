@@ -10,9 +10,9 @@ import {
   applyWelcomeTemplate,
   buildWelcomeMissionVars,
   formatWelcomeMemberCountOrdinal,
+  resolveServerLocale,
   toOptionalText,
   truncateWelcomeText,
-  WELCOME_ORDINAL_LOCALE_FALLBACK,
   WELCOME_TEXT_LIMITS,
 } from '@onyu/shared';
 import type { SendableChannels } from 'discord.js';
@@ -255,7 +255,7 @@ export class BotNewbieMemberAddHandler {
       memberCount: String(member.guild.memberCount),
       memberCountOrdinal: formatWelcomeMemberCountOrdinal(
         member.guild.memberCount,
-        config.guildLocale ?? WELCOME_ORDINAL_LOCALE_FALLBACK,
+        resolveServerLocale(config.guildLocale),
       ),
       serverName: member.guild.name,
       ...buildWelcomeMissionVars(config),

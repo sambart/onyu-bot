@@ -10,6 +10,7 @@ import type {
   ServerBuildProgressStatus,
   ServerBuildRevertFailReason,
   ServerBuildRevertKeepReason,
+  ServerBuildWiringTarget,
 } from '../types/admin-assist-server-build';
 import { TIER1_LOCALES } from './locale';
 
@@ -44,6 +45,24 @@ export const ADMIN_ASSIST_BUILD_MODES = [
   'new',
   'remodel',
 ] as const satisfies readonly AdminAssistBuildMode[];
+
+/**
+ * 서버 구조 설계 퍼널 ①②(ONYU-234) 단계 — `admin_assist_build_funnel_daily.stage` CHECK 와 같은 어휘.
+ * ③④⑤ 는 헤더에서 읽기 전용으로 도출하므로 여기에 없다.
+ */
+export const ADMIN_ASSIST_BUILD_FUNNEL_STAGES = ['design_requested', 'preview_created'] as const;
+
+export type AdminAssistBuildFunnelStage = (typeof ADMIN_ASSIST_BUILD_FUNNEL_STAGES)[number];
+
+/**
+ * 서버 구조 설계 결과의 "Onyu 설정 연결" 배선 대상(ONYU-234 F-181) — E17 `wiringSuggestions[].target`.
+ * 웹은 이 값으로 안내 문구 · 아이콘을 고른다.
+ */
+export const SERVER_BUILD_WIRING_TARGETS = [
+  'auto_channel_entry',
+  'welcome_channel',
+  'weekly_report_channel',
+] as const satisfies readonly ServerBuildWiringTarget[];
 
 export const ADMIN_ASSIST_BUILD_OP_STATUSES = [
   'pending',

@@ -50,6 +50,7 @@ import type {
   GuildDirectoryReconcileDto,
   GuildDirectoryReconcileResult,
   GuildLifecycleEventDto,
+  GuildLocaleAutoSaveResponse,
   GuildMemberBulkUpsertDto,
   GuildMemberDeactivateDto,
   GuildMemberReconcileDto,
@@ -646,6 +647,17 @@ export class BotApiClientService {
   /** user locale 저장 (F-GENERAL-005). role-panel 게이트 버튼(F-ROLE-PANEL-010)이 1차 호출자. */
   async setUserLocale(userId: string, locale: SupportedLocale): Promise<UserLocaleResponse> {
     return this.put(`/bot-api/locale/user/${userId}`, { locale });
+  }
+
+  /**
+   * 설치 신호 기반 서버 언어 조건부 자동 저장 (ONYU-231 7-1). guildCreate 에서 신호 여부와 무관하게 1회 호출한다.
+   * 신호 판정은 API 가 한다 — 봇은 Discord 원문(`guild.preferredLocale`)만 넘긴다.
+   */
+  async autoSaveGuildLocale(
+    guildId: string,
+    preferredLocale: string,
+  ): Promise<GuildLocaleAutoSaveResponse> {
+    return this.post(`/bot-api/locale/guild/${guildId}/auto`, { preferredLocale });
   }
 
   // ── Health ──

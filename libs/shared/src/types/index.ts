@@ -119,6 +119,8 @@ export type {
   ServerBuildTemplateId,
   ServerBuildTemplateSummary,
   ServerBuildView,
+  ServerBuildWiringSuggestion,
+  ServerBuildWiringTarget,
 } from './admin-assist-server-build';
 
 export interface PaginatedResponse<T> {

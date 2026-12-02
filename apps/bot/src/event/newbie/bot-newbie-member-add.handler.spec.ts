@@ -2337,17 +2337,17 @@ describe('BotNewbieMemberAddHandler', () => {
       },
     );
 
-    it('guildLocale 가 없으면(구 API 응답) ko 규칙으로 치환한다', async () => {
+    it('guildLocale 가 없으면(구 API 응답) 서버 언어 폴백 en 규칙으로 치환한다(ONYU-231)', async () => {
       setOrdinalConfig({ welcomeContent: ORDINAL_TEMPLATE });
       const send = vi.fn().mockResolvedValue(undefined);
       setOrdinalChannel(send);
 
       await handler.handleGuildMemberAdd(makeMember());
 
-      expect((send.mock.calls[0][0] as { content?: string }).content).toBe('100명 중 100번째');
+      expect((send.mock.calls[0][0] as { content?: string }).content).toBe('100명 중 100th');
     });
 
-    it('미지원 guildLocale 값이 와도 ko 규칙으로 치환한다', async () => {
+    it('미지원 guildLocale 값이 와도 서버 언어 폴백 en 규칙으로 치환한다', async () => {
       setOrdinalConfig({
         welcomeContent: ORDINAL_TEMPLATE,
         guildLocale: 'fr' as unknown as NewbieConfigDto['guildLocale'],
@@ -2357,7 +2357,7 @@ describe('BotNewbieMemberAddHandler', () => {
 
       await handler.handleGuildMemberAdd(makeMember());
 
-      expect((send.mock.calls[0][0] as { content?: string }).content).toBe('100명 중 100번째');
+      expect((send.mock.calls[0][0] as { content?: string }).content).toBe('100명 중 100th');
     });
 
     it('en 로케일에서 memberCount 가 112 이면 112th 로 치환된다 (11~13 예외)', async () => {

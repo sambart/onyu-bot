@@ -112,3 +112,14 @@ export function parseLocale(
 export function parseNullableLocale(value: unknown): SupportedLocale | null {
   return isSupportedLocale(value) ? value : null;
 }
+
+/** 서버(길드) 언어 미설정 폴백 — F-GENERAL-004 요구 15 단일 정의. 서버 게시물 · 카드 미설정 표시가 같은 값을 읽는다. */
+export const SERVER_LOCALE_FALLBACK: SupportedLocale = 'en';
+
+/**
+ * 저장된 서버 언어(null · 지원 외 잔존값 포함) → 서버 게시물 로케일.
+ * 지원 로케일이면 그대로, 아니면 `SERVER_LOCALE_FALLBACK`.
+ */
+export function resolveServerLocale(value: unknown): SupportedLocale {
+  return parseLocale(value, SERVER_LOCALE_FALLBACK);
+}

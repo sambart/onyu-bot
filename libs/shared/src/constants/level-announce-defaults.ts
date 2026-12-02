@@ -1,5 +1,4 @@
 import { defineLocaleTable } from '../helpers/locale-table';
-import type { SupportedLocale } from './locale';
 
 interface LevelAnnounceStringTable {
   /** Embed 제목 */
@@ -42,6 +41,3 @@ export const LEVEL_ANNOUNCE_STRINGS = defineLocaleTable<LevelAnnounceStringTable
     truncationSuffix: '…他{count}名がレベルアップ',
   },
 });
-
-/** 길드 언어 미설정 시 공지 언어 폴백 — 기존 한국어 하드코딩 공지와 호환 */
-export const LEVEL_ANNOUNCE_LOCALE_FALLBACK: SupportedLocale = 'ko';

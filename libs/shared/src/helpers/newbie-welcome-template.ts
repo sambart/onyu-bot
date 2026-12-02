@@ -1,16 +1,10 @@
-import { parseLocale, type SupportedLocale } from '../constants/locale';
+import { resolveServerLocale } from '../constants/locale';
 import {
   WELCOME_MISSION_VAR_NAMES,
   WELCOME_TEMPLATE_ALLOWED_VARS,
 } from '../constants/newbie-template-defaults';
 import { defineLocaleTable } from './locale-table';
 import { truncateByCodePoint } from './truncate';
-
-/**
- * 서수 변수 `{memberCountOrdinal}` 의 로케일 폴백 — 포맷터의 미지원 로케일 처리와 봇의
- * `guildLocale` 부재(구 API 응답) 처리가 같은 값을 쓴다. 환영 카드 로케일 폴백(ko)과 일치시킨다.
- */
-export const WELCOME_ORDINAL_LOCALE_FALLBACK: SupportedLocale = 'ko';
 
 /** 지원 로케일에서 나오는 CLDR 서수 범주(`Intl.PluralRules` `type: 'ordinal'`)별 접미. */
 type OrdinalSuffixes = Readonly<Record<'one' | 'two' | 'few' | 'other', string>>;
@@ -37,7 +31,7 @@ function isOrdinalSuffixKey(category: string): category is keyof OrdinalSuffixes
  *
  * - ko `128번째` · en `128th` · ja `128人目` · pt `128º`. 숫자는 자리 구분 없이 `String(count)`
  *   (`{memberCount}` 와 같은 표기).
- * - 지원 로케일이 아니면 `WELCOME_ORDINAL_LOCALE_FALLBACK`(ko) 규칙.
+ * - 지원 로케일이 아니면 `SERVER_LOCALE_FALLBACK`(en) 규칙.
  * - `count` 가 0 이상의 안전 정수가 아니면 빈 문자열.
  *
  * 숫자는 호출부가 정한다(봇 = `guild.memberCount`, 테스트 발송 = 봇 제외 활성 수, 웹 = 미리보기 더미).
@@ -45,7 +39,7 @@ function isOrdinalSuffixKey(category: string): category is keyof OrdinalSuffixes
  */
 export function formatWelcomeMemberCountOrdinal(count: number, locale: string): string {
   if (!Number.isSafeInteger(count) || count < 0) return '';
-  const resolved = parseLocale(locale, WELCOME_ORDINAL_LOCALE_FALLBACK);
+  const resolved = resolveServerLocale(locale);
   const suffixes = WELCOME_ORDINAL_SUFFIXES[resolved];
   const category = new Intl.PluralRules(resolved, { type: 'ordinal' }).select(count);
   return `${String(count)}${isOrdinalSuffixKey(category) ? suffixes[category] : suffixes.other}`;
