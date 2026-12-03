@@ -6,12 +6,20 @@ import type {
   AdminAssistBuildStatus,
   ServerBuildApplyStatus,
   ServerBuildFailureCode,
+  ServerBuildItemStatus,
+  ServerBuildNoticeCode,
   ServerBuildOpRunReason,
+  ServerBuildPlanOpKind,
   ServerBuildProgressStatus,
+  ServerBuildRemodelExcludeReason,
+  ServerBuildRemodelOpKind,
+  ServerBuildRemodelRiskKind,
   ServerBuildRevertFailReason,
   ServerBuildRevertKeepReason,
+  ServerBuildRiskKind,
   ServerBuildWiringTarget,
 } from '../types/admin-assist-server-build';
+import type { Tier1Locale } from './locale';
 import { TIER1_LOCALES } from './locale';
 
 /**
@@ -136,6 +144,26 @@ export const ADMIN_ASSIST_BUILD_ADOPTION_SKEW_MS = 5_000;
  */
 export const ADMIN_ASSIST_BUILD_OP_KINDS = ['create'] as const;
 
+/**
+ * plan(저장 `plan.ops` · 미리보기 항목) 연산 어휘(ONYU-272 R16) — 영속 원장 허용값(`ADMIN_ASSIST_BUILD_OP_KINDS`)과
+ * 분리한다. 리모델링 연산은 적용(PR-6)이 열리기 전까지 원장에 들어가지 않는다.
+ */
+export const ADMIN_ASSIST_BUILD_PLAN_OP_KINDS = [
+  'create',
+  'rename',
+  'move',
+  'set_access',
+  'archive',
+] as const satisfies readonly ServerBuildPlanOpKind[];
+
+/** 리모델링 연산 4종(`create` 제외) — 청사진 `operations[].kind` 의 닫힌 집합(I-M4). */
+export const ADMIN_ASSIST_BUILD_REMODEL_OP_KINDS = [
+  'rename',
+  'move',
+  'set_access',
+  'archive',
+] as const satisfies readonly ServerBuildRemodelOpKind[];
+
 /** 연산 원장 `targetKind`(`varchar(16)`) 값 집합 — 미리보기 항목 종류와 같다. */
 export const ADMIN_ASSIST_BUILD_TARGET_KINDS = [
   'role',
@@ -172,7 +200,14 @@ export const ADMIN_ASSIST_BUILD_ACCESS_PRESETS = [
   'voice_restricted',
 ] as const;
 
-export const ADMIN_ASSIST_BUILD_ITEM_STATUSES = ['add', 'reuse', 'excluded'] as const;
+/** 항목 상태 — 종전 3값에 리모델링 2값(`change` · `archive`)을 더했다(ONYU-272). */
+export const ADMIN_ASSIST_BUILD_ITEM_STATUSES = [
+  'add',
+  'reuse',
+  'excluded',
+  'change',
+  'archive',
+] as const satisfies readonly ServerBuildItemStatus[];
 
 /** 청사진 채널 종류. */
 export const ADMIN_ASSIST_BUILD_CHANNEL_KINDS = ['text', 'voice'] as const;
@@ -249,7 +284,18 @@ export const ADMIN_ASSIST_BUILD_DESIGN_EXCLUSION_REASONS = [
   'limit_permission_roles',
 ] as const;
 
-/** 미리보기가 돌려줄 수 있는 제외 사유 전체(PR-1 9값 + 설계 12값 = 21). */
+/** 리모델링 전용 제외 사유 7값(ONYU-272 F-190 4항). */
+export const ADMIN_ASSIST_BUILD_REMODEL_EXCLUSION_REASONS = [
+  'no_change',
+  'target_gone',
+  'conflicting_op',
+  'duplicate_op',
+  'archive_category_ambiguous',
+  'bot_self_lockout',
+  'requester_lockout',
+] as const satisfies readonly ServerBuildRemodelExcludeReason[];
+
+/** 미리보기가 돌려줄 수 있는 제외 사유 전체(PR-1 9값 + 설계 12값 + 리모델링 7값 = 28). */
 export const ADMIN_ASSIST_BUILD_EXCLUSION_REASONS = [
   'bot_hierarchy',
   'protected_object',
@@ -261,6 +307,7 @@ export const ADMIN_ASSIST_BUILD_EXCLUSION_REASONS = [
   'requester_role_not_above_target',
   'requester_lacks_bit',
   ...ADMIN_ASSIST_BUILD_DESIGN_EXCLUSION_REASONS,
+  ...ADMIN_ASSIST_BUILD_REMODEL_EXCLUSION_REASONS,
 ] as const;
 
 // ───────────── 서버 구조 적용(ONYU-209, G2-5 PR-3) ─────────────
@@ -322,7 +369,9 @@ export const ADMIN_ASSIST_BUILD_NOTICE_CODES = [
   'llm_unavailable_template_used',
   'request_not_reflected',
   'apply_not_available',
-] as const;
+  'snapshot_truncated',
+  'remodel_apply_pending',
+] as const satisfies readonly ServerBuildNoticeCode[];
 
 // ───────────── 서버 구조 되돌리기(ONYU-214, G2-5 PR-4) ─────────────
 
@@ -344,3 +393,61 @@ export const ADMIN_ASSIST_BUILD_REVERT_FAIL_REASONS = [
   'forbidden',
   'limit_or_invalid',
 ] as const satisfies readonly ServerBuildRevertFailReason[];
+
+// ───────────── 서버 구조 리모델링 설계(ONYU-272, G2-5 PR-5) ─────────────
+
+/** 위험 종류 — 종전 1값 + 리모델링 4값. */
+export const SERVER_BUILD_RISK_KINDS = [
+  'permission_grant_risky',
+  'requester_view_loss',
+  'channel_newly_public',
+  'channel_full_lock',
+  'everyone_overwrite_change',
+] as const satisfies readonly ServerBuildRiskKind[];
+
+/**
+ * 리모델링 위험 종류 4값 — **우선순위 순**(R7). 한 항목이 여러 위험에 걸리면 `kind` 는 이 순서의 첫째이고
+ * `kinds[]` 는 전부를 이 순서로 담는다.
+ */
+export const SERVER_BUILD_REMODEL_RISK_KINDS = [
+  'requester_view_loss',
+  'channel_newly_public',
+  'channel_full_lock',
+  'everyone_overwrite_change',
+] as const satisfies readonly ServerBuildRemodelRiskKind[];
+
+/** 청사진 `operations[]` 개수 상한 — 파서가 넘으면 전체 거부한다(EC-AA-622). */
+export const SERVER_BUILD_REMODEL_MAX_OPERATIONS = 40;
+
+/** LLM 프롬프트 스냅샷 상한 🟨 — 넘는 분은 개수 + 안내 `snapshot_truncated`(F-187 7항). 채널 상한은 카테고리를 포함한다. */
+export const SERVER_BUILD_REMODEL_SNAPSHOT_LIMITS = {
+  channels: 200,
+  roles: 100,
+} as const;
+
+/** 리모델링 미리보기 `roleViews`(P6) 상한 🟨. */
+export const SERVER_BUILD_REMODEL_ROLE_VIEW_MAX = 30;
+
+/** 저장 영향 패턴(`plan.impactBasis.patterns`) 행 상한 🟨 — 넘으면 합계는 상한값 + `isApproximate`. */
+export const SERVER_BUILD_REMODEL_IMPACT_PATTERN_MAX = 1000;
+
+/** 리모델링 연산 항목 `itemId` 접두(`m1`…`m40`) — 기존 `r` · `k` · `c` 와 겹치지 않는다. */
+export const SERVER_BUILD_REMODEL_ITEM_ID_PREFIX = 'm';
+
+/** 보관 카테고리 `create` 항목의 `itemId` — 기존 할당기는 1부터라 충돌하지 않는다(R6). */
+export const SERVER_BUILD_REMODEL_ARCHIVE_CATEGORY_ITEM_ID = 'k0';
+
+/** 리모델링 LLM 프롬프트 · `blueprint.meta.promptVersion` 버전 🟨. */
+export const SERVER_BUILD_REMODEL_PROMPT_VERSION = 'server-build-remodel-v1';
+
+/** 보관 카테고리를 새로 만들 때의 이름(로케일별). 비교 · 재사용 판정은 이 값과 같은 키(NFC · trim · 소문자)로 한다. */
+export const SERVER_BUILD_ARCHIVE_CATEGORY_NAMES: Readonly<Record<Tier1Locale, string>> = {
+  ko: '보관',
+  en: 'Archive',
+};
+
+/** 이름이 비어 보이는 객체를 스냅샷에 실을 때의 중립 표기(로케일별 — ID 로 대체하지 않는다). */
+export const SERVER_BUILD_REMODEL_UNNAMED_LABELS: Readonly<Record<Tier1Locale, string>> = {
+  ko: '(이름 없음)',
+  en: '(unnamed)',
+};

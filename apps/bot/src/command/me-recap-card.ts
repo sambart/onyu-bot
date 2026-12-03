@@ -1,6 +1,7 @@
 import type { Logger } from '@nestjs/common';
 import type { BotApiClientService, MeRecapBotResponse } from '@onyu/bot-api-client';
 import {
+  buildRecapEntryQuery,
   getRecapWindowPhase,
   parseLocale,
   RECAP_YEAR,
@@ -64,7 +65,7 @@ export function buildRecapButtonRow(
   const linkButton = new ButtonBuilder()
     .setLabel(i18n.t(locale, 'commands.meRecapButtonLabel'))
     .setStyle(ButtonStyle.Link)
-    .setURL(`${webUrl}${RECAP_PAGE_PATH}?guildId=${guildId}`);
+    .setURL(`${webUrl}${RECAP_PAGE_PATH}?guildId=${guildId}&${buildRecapEntryQuery('bot')}`);
   return new ActionRowBuilder<ButtonBuilder>().addComponents(linkButton);
 }
 

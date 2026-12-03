@@ -298,6 +298,14 @@ export const MESSAGE_CODE = {
   /** 요청자가 채널 · 역할 관리 권한이 전혀 없음(403 — 가드 403 과 code 로 구분). E20. params 없음 */
   ERR_SERVER_BUILD_ACTOR_FORBIDDEN: 'ERR_SERVER_BUILD_ACTOR_FORBIDDEN',
 
+  // ── 서버 구조 리모델링 설계 (ONYU-272, G2-5 PR-5 — E14 · E16) ──
+  /** 저장 청사진이 가리키는 토큰 대상 · 접근 설정이 바뀜(409). E14. params 없음 — 새로 설계 유도 */
+  ERR_SERVER_BUILD_STRUCTURE_CHANGED: 'ERR_SERVER_BUILD_STRUCTURE_CHANGED',
+  /** 리모델링 연산 계획인데 리모델링 스위치가 꺼짐(422). E14. params 없음 */
+  ERR_SERVER_BUILD_REMODEL_DISABLED: 'ERR_SERVER_BUILD_REMODEL_DISABLED',
+  /** 추가 외 연산이 든 계획의 승인은 아직 열리지 않음(422). E16. params 없음 */
+  ERR_SERVER_BUILD_REMODEL_APPLY_NOT_AVAILABLE: 'ERR_SERVER_BUILD_REMODEL_APPLY_NOT_AVAILABLE',
+
   // ── report-intake 신고·권리침해 웹 접수 (공개 3종은 전역 네임스페이스 충돌 회피용 REPORT_INTAKE_ 접두) ──
   /** 폼 토큰 누락·위조·형식 오류·만료(400). params 없음 */
   REPORT_INTAKE_TOKEN_INVALID: 'REPORT_INTAKE_TOKEN_INVALID',

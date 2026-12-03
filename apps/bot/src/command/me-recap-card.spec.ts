@@ -93,6 +93,21 @@ describe('me-recap-card', () => {
     expect(interaction.followUp).not.toHaveBeenCalled();
   });
 
+  it('ready: 링크 버튼 URL 에 진입 출처 from=bot 이 guildId 뒤에 붙는다(ONYU-138, F-USAGE-084)', async () => {
+    const interaction = makeInteraction();
+
+    await run(interaction);
+
+    const payload = (interaction.editReply as Mock).mock.calls[0][0] as {
+      components: Array<{ components: Array<{ toJSON: () => Record<string, unknown> }> }>;
+    };
+    const url = new URL(String(payload.components[0].components[0].toJSON()['url']));
+    expect(url.pathname).toBe('/my/recap');
+    expect([...url.searchParams.keys()]).toEqual(['guildId', 'from']);
+    expect(url.searchParams.get('guildId')).toBe(GUILD_ID);
+    expect(url.searchParams.get('from')).toBe('bot');
+  });
+
   it('창 시작 전이면 defer·API 호출 없이 ephemeral reply 한다', async () => {
     vi.setSystemTime(new Date('2026-12-14T14:59:59.999Z'));
     const interaction = makeInteraction();

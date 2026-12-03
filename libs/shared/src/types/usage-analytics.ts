@@ -334,3 +334,134 @@ export interface ReportActionClickDto {
 export function isReportActionClickSurface(value: unknown): value is ReportActionClickSurface {
   return typeof value === 'string' && isOneOf(REPORT_ACTION_CLICK_SURFACES, value);
 }
+
+// ── 연말결산 이용 일 합계 카운터 (RECAP-USAGE-COUNTERS, ONYU-138, F-USAGE-084) ──
+
+/** recap_usage_daily.eventKey 허용 목록 — 정본은 이 배열 1곳(키는 추가만 — story_* 는 ONYU-137 이 더했다) */
+export const RECAP_USAGE_EVENT_KEYS = [
+  'recap_image_save',
+  'recap_card_render',
+  'recap_entry_web_banner',
+  'recap_entry_bot_button',
+  'recap_entry_server_card',
+  'recap_entry_direct',
+  'story_open',
+  'story_last_slide',
+] as const;
+export type RecapUsageEventKey = (typeof RECAP_USAGE_EVENT_KEYS)[number];
+
+const RECAP_USAGE_EVENT_KEY_SET: ReadonlySet<string> = new Set(RECAP_USAGE_EVENT_KEYS);
+
+/** eventKey 가 허용 목록 멤버인지 — web route · bot-api · flush 파서 · 서비스 공용 단일 가드 */
+export function isRecapUsageEventKey(value: unknown): value is RecapUsageEventKey {
+  return typeof value === 'string' && RECAP_USAGE_EVENT_KEY_SET.has(value);
+}
+
+/** Web(api route) → API 결산 이용 이벤트 payload — date + eventKey 만 저장, 식별자 없음 🔒 */
+export interface RecapUsageDto {
+  eventKey: RecapUsageEventKey;
+}
+
+/** `/my/recap` 진입 출처 쿼리 — 링크 3곳(웹 배너 · 봇 카드 버튼 · 서버 카드 버튼)이 붙이고 페이지가 읽는다 */
+export const RECAP_ENTRY_FROM_PARAM = 'from';
+export const RECAP_ENTRY_SOURCES = ['banner', 'bot', 'server'] as const;
+export type RecapEntrySource = (typeof RECAP_ENTRY_SOURCES)[number];
+
+/** 출처 → 진입 eventKey. Map 조회라 `constructor` 같은 프로토타입 키가 통과하지 않는다 */
+const RECAP_ENTRY_EVENT_KEY_BY_SOURCE: ReadonlyMap<string, RecapUsageEventKey> = new Map([
+  ['banner', 'recap_entry_web_banner'],
+  ['bot', 'recap_entry_bot_button'],
+  ['server', 'recap_entry_server_card'],
+]);
+
+/** `from` 쿼리 값 → 진입 eventKey. 없거나 목록 밖 값이면 direct */
+export function toRecapEntryEventKey(from: string | null): RecapUsageEventKey {
+  return (
+    (from === null ? undefined : RECAP_ENTRY_EVENT_KEY_BY_SOURCE.get(from)) ?? 'recap_entry_direct'
+  );
+}
+
+/** 진입 출처 쿼리 문자열(`from=<source>`) 생성 */
+export function buildRecapEntryQuery(source: RecapEntrySource): string {
+  return `${RECAP_ENTRY_FROM_PARAM}=${source}`;
+}
+
+// ── 잠금 벽 노출 익명 일 카운터 (LOCK-WALL-IMPRESSION, ONYU-242, F-USAGE-079~083) ──
+
+/**
+ * 잠금 벽 featureKey 닫힌 어휘 — lock_wall_impression_daily.featureKey varchar(40).
+ * 소비처 전수 조사 결과(plan `revenue-metrics.md` §6). 키는 **추가만** 한다
+ * (이름을 바꾸거나 빼면 과거 행과 이어지지 않는다 — 웹 route · bot-api DTO 가 이 배열로 함께 검증).
+ */
+export const LOCK_WALL_FEATURE_KEYS = [
+  'guild-activity-csv-export',
+  'guild-voice-custom-range',
+  'me-activity-one-year',
+  'me-activity-csv-export',
+  'me-card-theme',
+  'me-display-perks',
+  'my-ai-narrative',
+  'my-ai-persona',
+  'my-premium-benefit',
+] as const;
+export type LockWallFeatureKey = (typeof LOCK_WALL_FEATURE_KEYS)[number];
+
+/** Web(api route) → API 잠금 벽 노출 수집 payload — 길드·유저 완전 미식별: date + featureKey 만 저장 🔒 */
+export interface LockWallImpressionDto {
+  featureKey: LockWallFeatureKey;
+}
+
+/** featureKey 값이 닫힌 어휘 멤버인지 판정하는 타입 가드 */
+export function isLockWallFeatureKey(value: unknown): value is LockWallFeatureKey {
+  return typeof value === 'string' && isOneOf(LOCK_WALL_FEATURE_KEYS, value);
+}
+
+// ── 관리 루프 계측 — 제안 표면 노출 · 클릭 (ADMIN-LOOP-SUGGESTION-METRICS, ONYU-246, F-USAGE-085~089) ──
+/** admin_suggestion_daily.surface varchar(24) — 추가만 (추가 시 web route · bot-api DTO 와 같은 PR, DDL 불요) */
+export const ADMIN_SUGGESTION_SURFACES = [
+  'report_action',
+  'settings_health',
+  'assist_cta',
+] as const;
+export type AdminSuggestionSurface = (typeof ADMIN_SUGGESTION_SURFACES)[number];
+
+/** admin_suggestion_daily.event varchar(12) */
+export const ADMIN_SUGGESTION_EVENTS = ['impression', 'click'] as const;
+export type AdminSuggestionEvent = (typeof ADMIN_SUGGESTION_EVENTS)[number];
+
+/** 제안 표면 어휘 가드 */
+export function isAdminSuggestionSurface(value: unknown): value is AdminSuggestionSurface {
+  return typeof value === 'string' && isOneOf(ADMIN_SUGGESTION_SURFACES, value);
+}
+
+/** 제안 이벤트 어휘 가드 */
+export function isAdminSuggestionEvent(value: unknown): value is AdminSuggestionEvent {
+  return typeof value === 'string' && isOneOf(ADMIN_SUGGESTION_EVENTS, value);
+}
+
+/** 이 계측 전용 길드 ID 형식 — 일반 snowflake 상수 승격 아님(empty-state-seen D9 보류 유지) */
+export const ADMIN_SUGGESTION_GUILD_ID_PATTERN = /^\d{17,20}$/;
+
+/** 길드 ID(snowflake) 형식 가드 — 제안 계측 전용 */
+export function isAdminSuggestionGuildId(value: unknown): value is string {
+  return typeof value === 'string' && ADMIN_SUGGESTION_GUILD_ID_PATTERN.test(value);
+}
+
+/** Web(api route) → API payload — guildId · surface · event 만 (userId · 경로 · 항목 없음 🔒) */
+export interface AdminSuggestionDto {
+  guildId: string;
+  surface: AdminSuggestionSurface;
+  event: AdminSuggestionEvent;
+}
+
+/**
+ * 제안 노출 · 클릭 계측 시작일(YYYYMMDD, KST) — 콘솔이 "계측 전 구간 포함" 안내 판정에 쓴다.
+ * 잠정값 — PR-1(#1489)을 싣는 main 릴리즈 PR 에서 실제 배포일로 정정.
+ */
+export const ADMIN_SUGGESTION_TRACKING_STARTED_ON = '20261203';
+
+/**
+ * 운영자 주간 방문 표식(guild_admin_visit_weekly) 계측 시작 주 — weekStart 와 같은 YYYYMMDD 월요일 문자열.
+ * 잠정값 — PR-1(#1489)을 싣는 main 릴리즈 PR 에서 실제 배포일(·그 다음 월요일)로 정정.
+ */
+export const ADMIN_VISIT_WEEKLY_TRACKING_START_WEEK = '20261207';

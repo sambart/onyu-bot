@@ -112,6 +112,19 @@ export interface AdminLogConfigDto {
 }
 
 /**
+ * 저장 시 보내기 권한 경고(ONYU-260 · F-ADMIN-LOG-001 요구 5). 누락이 확정된 경우만 존재 — 빈 배열 금지.
+ * 판정 불가 · 정상이면 응답에 키 자체가 없다. 저장은 막지 않는다.
+ */
+export interface AdminLogSendPermissionWarning {
+  missingPermissions: WeeklyReportMissingPermission[];
+}
+
+/** `PUT /api/guilds/:guildId/admin-log/config` 응답 — 설정 + 선택 경고(기존 클라이언트 무영향). */
+export interface AdminLogConfigSaveResponse extends AdminLogConfigDto {
+  sendPermissionWarning?: AdminLogSendPermissionWarning;
+}
+
+/**
  * Bot → API 신입 온보딩 실패 수집 payload (`POST /bot-api/newbie/onboarding-failure`, F-ADMIN-LOG-006).
  * 🔒 `memberId` 는 관리 로그 Embed 딥링크 URL 파라미터 전용이며 Embed 텍스트에 직접 노출하지 않는다.
  */

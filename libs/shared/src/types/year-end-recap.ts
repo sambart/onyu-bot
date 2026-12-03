@@ -8,7 +8,7 @@ export interface RecapHero {
   value: number; // 정수(버림)
 }
 
-/** W1 `data` — 스냅샷 payload v1 의 1차 노출분만. peerId·monthly·topChannels·weekdayDist 없음 */
+/** W1 `data` — 스냅샷 payload v1 의 1차 노출분만. peerId·weekdayDist 없음 — 월별·채널 TOP 은 2026 무료 1회(F-RECAP-013) */
 export interface MeRecapData {
   voiceSeconds: number;
   messageCount: number;
@@ -21,6 +21,8 @@ export interface MeRecapData {
   topGame: { gameName: string; minutes: number } | null;
   hottestMonth: { month: number; seconds: number } | null; // 1~12
   bestFriend: { minutes: number; meetDays: number } | null; // 항상 익명 — 식별 키 없음
+  topChannels: Array<{ channelName: string; seconds: number }>; // ≤5 · 내림차순 · channelId 없음 · 없으면 []
+  monthly: Array<{ voiceSeconds: number; messageCount: number }>; // 항상 12칸 · index 0 = 1월
   activityType: {
     type: string; // 판정기 코드(kebab)
     label: string; // 요청 locale 라벨(ACTIVITY_TYPE_LABEL)

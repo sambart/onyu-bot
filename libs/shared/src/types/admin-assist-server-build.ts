@@ -101,9 +101,18 @@ export type ServerBuildRolePreset =
 export type ServerBuildAccessPreset = 'public' | 'read_only' | 'private' | 'voice_restricted';
 /** 미리보기 항목 종류 = 원장 `targetKind`. */
 export type ServerBuildItemKind = 'role' | 'category' | 'text_channel' | 'voice_channel';
-/** 원장 `opKind` — PR-2 는 추가만. */
+/** 원장 `opKind` — PR-2 는 추가만. 영속 허용값이라 리모델링 연산을 넣지 않는다(ONYU-272 R16). */
 export type ServerBuildOpKind = 'create';
-export type ServerBuildItemStatus = 'add' | 'reuse' | 'excluded';
+/** plan · 미리보기 어휘 — 영속 원장 허용값(`ServerBuildOpKind`)과 분리한다(앱 계약 ④). */
+export type ServerBuildPlanOpKind = 'create' | 'rename' | 'move' | 'set_access' | 'archive';
+export type ServerBuildRemodelOpKind = Exclude<ServerBuildPlanOpKind, 'create'>;
+/**
+ * 항목 상태 — 종전 3값(`add` · `reuse` · `excluded`)에 리모델링 2값(`change` · `archive`)을 더했다.
+ * 리모델링 항목은 `add` 를 쓰지 않는다(웹 편집 시드가 `add` 의 현재 이름을 rename 으로 시드하는 함정).
+ */
+export type ServerBuildItemStatus = 'add' | 'reuse' | 'excluded' | 'change' | 'archive';
+/** 스냅샷 · 변경 전 요약의 접근 3값(서버가 역할 대상 overwrite 에서 계산). */
+export type ServerBuildAccessSummary = 'public' | 'private' | 'read_only';
 export type ServerBuildRoleColorKey =
   | 'none'
   | 'red'
@@ -116,7 +125,17 @@ export type ServerBuildRoleColorKey =
   | 'pink'
   | 'gray';
 
-/** PR-1 계산기 사유 9값을 그대로 재사용하고 설계 전용 12값을 더한 제외 사유(21값). */
+/** 리모델링 전용 제외 사유 7값(F-190 4항). */
+export type ServerBuildRemodelExcludeReason =
+  | 'no_change'
+  | 'target_gone'
+  | 'conflicting_op'
+  | 'duplicate_op'
+  | 'archive_category_ambiguous'
+  | 'bot_self_lockout'
+  | 'requester_lockout';
+
+/** PR-1 계산기 사유 9값 + 설계 전용 12값 + 리모델링 7값(28값). */
 export type ServerBuildExcludeReason =
   | AdminAssistBuildExclusionReason
   | 'already_exists'
@@ -130,15 +149,21 @@ export type ServerBuildExcludeReason =
   | 'limit_category_children'
   | 'limit_roles'
   | 'limit_ops'
-  | 'limit_permission_roles';
+  | 'limit_permission_roles'
+  | ServerBuildRemodelExcludeReason;
 
+/** 안내 코드 — 종전 6값 + 리모델링 2값. */
 export type ServerBuildNoticeCode =
   | 'default_channels_kept'
   | 'bot_role_position'
   | 'staff_permissions_manual'
   | 'llm_unavailable_template_used'
   | 'request_not_reflected'
-  | 'apply_not_available';
+  | 'apply_not_available'
+  /** 스냅샷 상한(채널 200 · 역할 100)으로 일부만 LLM 에 보냈다(F-187 7항) */
+  | 'snapshot_truncated'
+  /** 리모델링 연산이 있어 지금은 적용할 수 없다(F-194 3항 — 웹 적용 버튼 비활성의 서버 신호) */
+  | 'remodel_apply_pending';
 
 export interface ServerBuildPreviewItem {
   /** 서버 부여 · 같은 빌드 안에서 안정(`r1` · `k1` · `c1` …). 제외 · 이름 수정의 키 */
@@ -164,14 +189,61 @@ export interface ServerBuildPreviewItem {
   botOverwriteAdded?: boolean;
   /** `status='excluded'` · `'reuse'` 의 사유 */
   reasonCode?: ServerBuildExcludeReason;
+  /** 리모델링 항목에만(추가 항목은 생략). 이 값이 있으면 `name` 은 변경 후 이름이다 */
+  opKind?: ServerBuildRemodelOpKind;
+  /** 같은 기존 객체를 가리키는 항목 묶음 키(`g1` …) — 미리보기 안에서만 의미, Discord ID · 토큰 아님 */
+  targetKey?: string;
+  /** 변경 전 요약(표시용 · 멤버 정보 없음) */
+  before?: ServerBuildItemBefore;
+  /** 변경 후 요약 */
+  after?: ServerBuildItemAfter;
+  /** `set_access` · `archive` 항목에만 — 정수 ≥ 0 */
+  impact?: ServerBuildItemImpact;
+  /** `reasonCode='protected_object'` 의 세부 사유(F-190 1항) */
+  protectionDetail?: AdminAssistBuildProtectionReason;
 }
 
+/** 리모델링 항목의 변경 전 요약 — Discord position 숫자 · ID 없음. */
+export interface ServerBuildItemBefore {
+  name: string;
+  /** 카테고리 밖이면 null */
+  parentName: string | null;
+  /** 상위 안 순번(1-based) */
+  orderInParent: number;
+  access: ServerBuildAccessSummary;
+}
+
+/** 리모델링 항목의 변경 후 요약. */
+export interface ServerBuildItemAfter {
+  parentName: string | null;
+  orderInParent: number | null;
+  access: ServerBuildAccessPreset | null;
+}
+
+export interface ServerBuildItemImpact {
+  lostView: number;
+  gainedView: number;
+}
+
+/** 위험 종류 — 종전 1값 + 리모델링 4값(우선순위는 `SERVER_BUILD_REMODEL_RISK_KINDS` 순서). */
+export type ServerBuildRemodelRiskKind =
+  | 'requester_view_loss'
+  | 'channel_newly_public'
+  | 'channel_full_lock'
+  | 'everyone_overwrite_change';
+export type ServerBuildRiskKind = 'permission_grant_risky' | ServerBuildRemodelRiskKind;
+
+/** 위험 — 항목당 1건(`id` = `risk:` + itemId, E16 DTO 패턴 `^risk:[a-z]\d{1,3}$`). */
 export interface ServerBuildRisk {
   /** `risk:` + itemId */
   id: string;
-  kind: 'permission_grant_risky';
+  /** 한 항목이 여러 위험에 걸리면 `kinds` 의 첫째 */
+  kind: ServerBuildRiskKind;
   itemId: string;
+  /** 리모델링 위험은 바뀌는 비트 이름(`ViewChannel` …), 없으면 [] */
   permissions: string[];
+  /** 리모델링 항목이 여러 위험에 걸릴 때 전부 */
+  kinds?: ServerBuildRiskKind[];
 }
 
 export interface ServerBuildPreviewSummary {
@@ -181,6 +253,65 @@ export interface ServerBuildPreviewSummary {
   opCount: number;
   /** 손댈 수 있는 역할 N/M(계산기 `countEditableRoles`) */
   editableRoles: { editable: number; total: number };
+  /** 활성 리모델링 연산 수 — 리모델링 행에서만 */
+  change?: { rename: number; move: number; setAccess: number; archive: number };
+}
+
+/** P2 · P6 셀 — overwrite 상태(허용 · 거부 · 상속), 유효 권한이 아니다. */
+export type ServerBuildAccessCellValue = 'allow' | 'deny' | 'inherit';
+
+export interface ServerBuildAccessCell {
+  view: ServerBuildAccessCellValue;
+  send: ServerBuildAccessCellValue;
+  connect: ServerBuildAccessCellValue;
+}
+
+export interface ServerBuildRoleLabel {
+  type: 'everyone' | 'bot' | 'role';
+  name: string;
+}
+
+/** P2 격자 행 — `itemId` 는 해당 연산 항목. 역할 키는 미리보기 안 키(`p1` …)이며 ID 가 아니다. */
+export interface ServerBuildAccessGridRow {
+  itemId: string;
+  roles: {
+    roleKey: string;
+    roleLabel: ServerBuildRoleLabel;
+    before: ServerBuildAccessCell;
+    after: ServerBuildAccessCell;
+    isChanged: boolean;
+  }[];
+}
+
+/** P3 영향 — 멤버 ID · 멤버별 역할 없이 집계 인원 수만 싣는다(I-M5). */
+export interface ServerBuildImpact {
+  /** 한 채널 이상 못 보게 되는 서로 다른 멤버 수(채널별 합 아님) */
+  lostViewMembers: number;
+  gainedViewMembers: number;
+  /** 스캔이 마감 · 상한에서 끊겨 읽은 멤버 기준 하한이다(F-191 5항) */
+  isApproximate: boolean;
+  /** 멤버 대상 overwrite 미반영 — 웹 문구 "역할 설정 기준" */
+  basis: 'role_overwrites';
+  /** ISO — "미리보기 시점" */
+  measuredAt: string;
+  /** 새로 보이게 되는 채널 · 어느 역할에게 */
+  newlyVisible: { itemId: string; roleKeys: string[] }[];
+}
+
+/** P6 역할 시점 — 채널 키는 `channelDirectory.channelKey`. */
+export interface ServerBuildRoleView {
+  roleKey: string;
+  roleLabel: ServerBuildRoleLabel;
+  beforeChannelKeys: string[];
+  afterChannelKeys: string[];
+}
+
+/** P6 목록용 채널 디렉터리(ID 없음). */
+export interface ServerBuildChannelDirectoryEntry {
+  channelKey: string;
+  name: string;
+  kind: ServerBuildItemKind;
+  parentKey: string | null;
 }
 
 /** 멤버 ID · 멤버별 역할은 없다. */
@@ -220,6 +351,14 @@ export interface ServerBuildPreview {
   notices: ServerBuildNoticeCode[];
   /** 본인 조회에서만 — E12 · E13 · E14 · E15 응답은 모두 요청자 본인 */
   requestText: string | null;
+  /** P2 — `set_access` · `archive` 가 건드린 채널 전부(접지 않는다). 리모델링 행에서만 */
+  accessGrid?: ServerBuildAccessGridRow[];
+  /** P3 — 멤버를 스캔한 계획에서만 */
+  impact?: ServerBuildImpact;
+  /** P6 — 연산이 건드린 역할(+ `@everyone`), 상한 `SERVER_BUILD_REMODEL_ROLE_VIEW_MAX` */
+  roleViews?: ServerBuildRoleView[];
+  /** P6 목록용 — ID 없음 */
+  channelDirectory?: ServerBuildChannelDirectoryEntry[];
 }
 
 export interface ServerBuildTemplateSummary {
@@ -240,6 +379,10 @@ export interface ServerBuildDesignStatusResponse {
   activeBuild: ServerBuildActiveBuild | null;
   /** 적용 스위치(ONYU-209). 설계 스위치(`enabled`)와 독립 — 설계 off 응답에도 포함된다. */
   applyEnabled: boolean;
+  /**
+   * 리모델링 스위치(ONYU-272) env 값 그대로 — 설계 off 응답에도 포함된다(E11 의 유일한 확장 필드).
+   */
+  remodelEnabled: boolean;
   bot: ServerBuildBotSummary | null;
   /** 읽기 실패를 200 으로 알린다(상태 화면 용도 — E12 는 503) */
   discordState: 'ok' | 'unavailable';
