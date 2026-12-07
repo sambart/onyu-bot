@@ -109,6 +109,7 @@ export class BotStatusPrefixInteractionHandler {
         // API 측엔 이미 원본 닉네임이 저장됐으므로, Discord 반영 실패 시 롤백하지 않으면
         // 실제로는 적용되지 않았는데 "적용됨" 상태로 남는다(fire-and-forget).
         this.rollbackApply(guildId, memberId);
+        this.recordPrefixFailed(guildId);
         await interaction.editReply({
           content: this.i18n.t(
             locale,
@@ -144,6 +145,7 @@ export class BotStatusPrefixInteractionHandler {
     if (result.success && result.originalNickname) {
       const outcome = await this.setNickname(member, result.originalNickname);
       if (outcome !== 'ok') {
+        this.recordPrefixFailed(guildId);
         await interaction.editReply({
           content: this.i18n.t(
             locale,
@@ -160,6 +162,17 @@ export class BotStatusPrefixInteractionHandler {
     }
 
     await interaction.editReply({ content: resolveResultMessage(this.i18n, locale, result) });
+  }
+
+  /**
+   * F-USAGE-035 ONYU-293 — 닉네임 적용·초기화 실패 계측(사유 미분리, fire-and-forget).
+   * 실패가 원 동작을 막지 않는다.
+   */
+  private recordPrefixFailed(guildId: string): void {
+    void this.apiClient
+      .recordAutoAction({ guildId, domain: 'status-prefix', action: 'prefix-failed' })
+      // 계측 실패가 실패 응답(editReply)을 막지 않는다
+      .catch(() => undefined);
   }
 
   /**

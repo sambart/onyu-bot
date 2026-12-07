@@ -1,6 +1,17 @@
 import { defineLocaleTable } from '../helpers/locale-table';
-import type { PlanPriceKey } from '../types/subscription';
+import type { EntitlementSource, PlanPriceKey } from '../types/subscription';
 import type { PlusBadgeGrade, PlusTitleKey } from '../types/user-preference';
+
+/**
+ * "결제사를 거친 원장" 의 유일한 정의(로드맵 D5 (b)) — 유료 활성 대상 수 · 이중 결제 판정 등 "유료 출처" 의 정본.
+ * coupon · comp_test · grandfather 는 포함하지 않는다. 결제사가 늘면 이 배열과 원장 CHECK 만 바꾼다.
+ */
+export const PAID_ENTITLEMENT_SOURCES: readonly EntitlementSource[] = ['paddle', 'creem'];
+
+/** 원장 출처 문자열이 결제 출처(`PAID_ENTITLEMENT_SOURCES`)인지. DB 에서 읽은 `string` 도 받는다. */
+export function isPaidEntitlementSource(source: string): boolean {
+  return PAID_ENTITLEMENT_SOURCES.some((paid) => paid === source);
+}
 
 /** 만료 후 유예 일수. 정책: docs/specs/premium-policy.md §4.1 */
 export const ENTITLEMENT_GRACE_DAYS = 7;

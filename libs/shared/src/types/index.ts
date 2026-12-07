@@ -293,7 +293,7 @@ export type {
 } from './co-presence';
 export type { DiscordFailureEnvelope } from './discord-failure';
 export * from './level';
-export type { MeBadgesBotResponse } from './me-badges';
+export type { MeBadgesBotResponse, MeBadgesCardSummary, MeProfileCardSummary } from './me-badges';
 export type {
   ActivityDailyOverview,
   MeActivityHeatmapResponse,
@@ -367,6 +367,13 @@ export type {
   CouponRedeemTerms,
   CouponRevocationNotice,
   CouponTargetScope,
+  CreemCheckoutIntentResponse,
+  CreemEnvironment,
+  CreemPricingConfigResponse,
+  CreemPricingLaunchInfo,
+  CreemPricingPriceEntry,
+  CreemReturnVerifyRequest,
+  CreemReturnVerifyResponse,
   EntitlementRowStatus,
   EntitlementSnapshot,
   EntitlementSource,
@@ -375,9 +382,12 @@ export type {
   LookbackClampMeta,
   LookbackSurface,
   LookbackWindow,
+  PaddleCheckoutIntentResponse,
   PaddleEnvironment,
   PaddleEventStatus,
   PaddleJournalEnvironment,
+  PaddlePricingConfigResponse,
+  PaymentProvider,
   PlanCycle,
   PlanPriceKey,
   PlanScope,
@@ -388,6 +398,7 @@ export type {
   PricingConfigResponse,
   PricingLaunchInfo,
   PricingPriceEntry,
+  SubscriptionManageLinkResponse,
   UserCheckoutIntentRequest,
 } from './subscription';
 export { PREMIUM_FEATURE_CATALOG } from './subscription';

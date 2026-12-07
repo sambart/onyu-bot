@@ -108,6 +108,7 @@ export class MeCommand {
         result,
         noActivityKey: 'commands.meNoActivity',
         attachmentName: 'profile.png',
+        displayName,
       });
 
       await interaction.editReply(reply);

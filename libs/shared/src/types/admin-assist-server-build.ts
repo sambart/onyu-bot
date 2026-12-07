@@ -135,7 +135,7 @@ export type ServerBuildRemodelExcludeReason =
   | 'bot_self_lockout'
   | 'requester_lockout';
 
-/** PR-1 계산기 사유 9값 + 설계 전용 12값 + 리모델링 7값(28값). */
+/** PR-1 계산기 사유 9값 + 설계 전용 13값 + 리모델링 7값(29값). */
 export type ServerBuildExcludeReason =
   | AdminAssistBuildExclusionReason
   | 'already_exists'
@@ -150,6 +150,7 @@ export type ServerBuildExcludeReason =
   | 'limit_roles'
   | 'limit_ops'
   | 'limit_permission_roles'
+  | 'bot_cannot_view_parent_category'
   | ServerBuildRemodelExcludeReason;
 
 /** 안내 코드 — 종전 6값 + 리모델링 2값. */
@@ -446,12 +447,15 @@ export type ServerBuildFailureCode =
   | 'system_closed';
 
 /**
- * 되돌리기 남김(`revertStatus='kept'`) 사유 9값 — 판정표 순서(F-ADMIN-ASSIST-167). 원장 `revertReasonCode`
+ * 되돌리기 남김(`revertStatus='kept'`) 사유 12값 — 판정표 순서(F-ADMIN-ASSIST-167), 2행은 보호 사유별 4값(ONYU-285). 원장 `revertReasonCode`
  * (`varchar(40)`)에 저장하며 값 목록 CHECK 는 없고(관계 CHECK 만) 저장소 화이트리스트가 집행한다.
  */
 export type ServerBuildRevertKeepReason =
   | 'actor_forbidden'
   | 'onyu_referenced'
+  | 'protected_requester_role'
+  | 'protected_bot_role'
+  | 'protected_discord'
   | 'fingerprint_changed'
   | 'has_messages'
   | 'voice_occupied'
@@ -463,7 +467,7 @@ export type ServerBuildRevertKeepReason =
 /** 되돌리기 실패(`revertStatus='failed'`) 사유 2값 — Discord 삭제 호출의 거절 분류. */
 export type ServerBuildRevertFailReason = 'forbidden' | 'limit_or_invalid';
 
-/** 원장 `revertReasonCode` — 남김 9값 + 실패 2값. */
+/** 원장 `revertReasonCode` — 남김 12값 + 실패 2값. */
 export type ServerBuildRevertReasonCode = ServerBuildRevertKeepReason | ServerBuildRevertFailReason;
 
 /**

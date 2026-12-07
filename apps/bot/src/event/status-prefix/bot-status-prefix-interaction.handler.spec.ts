@@ -1,6 +1,8 @@
 /**
  * BotStatusPrefixInteractionHandler 단위 테스트 (신규 — F-USAGE-041 AUTO-ACTION 계측 도입 계기 작성).
- * 최소 커버리지: setNickname 성공 시 apply/reset 각 1회 계측, no_permission/other_error 시 0회.
+ * 최소 커버리지: setNickname 성공 시 apply/reset 각 1회 계측.
+ * ONYU-293(2026-12-04): setNickname 실패(no_permission/other_error)는 apply/reset 이 아니라
+ * prefix-failed 1회로 계측한다(사유 미분리 — F-USAGE-035).
  */
 import type { BotApiClientService } from '@onyu/bot-api-client';
 import { type ButtonInteraction, DiscordAPIError, type GuildMember } from 'discord.js';
@@ -91,7 +93,7 @@ describe('BotStatusPrefixInteractionHandler', () => {
       });
     });
 
-    it('setNickname이 50013(no_permission)로 실패하면 계측하지 않는다', async () => {
+    it('setNickname이 50013(no_permission)로 실패하면 prefix-failed 1회만 계측한다(apply 미기록)', async () => {
       apiClient.applyStatusPrefix.mockResolvedValue({
         success: true,
         newNickname: '[뉴닉]nick',
@@ -108,10 +110,15 @@ describe('BotStatusPrefixInteractionHandler', () => {
 
       await handler.handle(interaction);
 
-      expect(apiClient.recordAutoAction).not.toHaveBeenCalled();
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'status-prefix',
+        action: 'prefix-failed',
+      });
     });
 
-    it('setNickname이 그 외 오류(other_error)로 실패하면 계측하지 않는다', async () => {
+    it('setNickname이 그 외 오류(other_error)로 실패하면 prefix-failed 1회만 계측한다(사유 미분리)', async () => {
       apiClient.applyStatusPrefix.mockResolvedValue({
         success: true,
         newNickname: '[뉴닉]nick',
@@ -125,7 +132,12 @@ describe('BotStatusPrefixInteractionHandler', () => {
 
       await handler.handle(interaction);
 
-      expect(apiClient.recordAutoAction).not.toHaveBeenCalled();
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'status-prefix',
+        action: 'prefix-failed',
+      });
     });
 
     it('API success=false(닉네임 변경 불필요)이면 계측하지 않는다', async () => {
@@ -166,7 +178,7 @@ describe('BotStatusPrefixInteractionHandler', () => {
       });
     });
 
-    it('setNickname이 no_permission으로 실패하면 계측하지 않는다', async () => {
+    it('setNickname이 no_permission으로 실패하면 prefix-failed 1회만 계측한다(reset 미기록)', async () => {
       apiClient.resetStatusPrefix.mockResolvedValue({
         success: true,
         originalNickname: 'nick',
@@ -182,10 +194,15 @@ describe('BotStatusPrefixInteractionHandler', () => {
 
       await handler.handle(interaction);
 
-      expect(apiClient.recordAutoAction).not.toHaveBeenCalled();
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'status-prefix',
+        action: 'prefix-failed',
+      });
     });
 
-    it('setNickname이 other_error로 실패하면 계측하지 않는다', async () => {
+    it('setNickname이 other_error로 실패하면 prefix-failed 1회만 계측한다(사유 미분리)', async () => {
       apiClient.resetStatusPrefix.mockResolvedValue({
         success: true,
         originalNickname: 'nick',
@@ -199,8 +216,142 @@ describe('BotStatusPrefixInteractionHandler', () => {
 
       await handler.handle(interaction);
 
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'status-prefix',
+        action: 'prefix-failed',
+      });
+    });
+  });
+
+  describe('ONYU-293 실패 계측(prefix-failed) — 경계 · 부수효과', () => {
+    it('apply 실패 시 prefix-failed 와 함께 롤백(resetStatusPrefix)·응답 문구는 종전 그대로다', async () => {
+      apiClient.applyStatusPrefix.mockResolvedValue({
+        success: true,
+        newNickname: '[뉴닉]nick',
+        message: 'ok',
+      });
+      const setNickname = vi
+        .fn()
+        .mockRejectedValue(makeDiscordAPIError(DISCORD_ERR_MISSING_PERMISSIONS));
+      const interaction = makeInteraction({
+        customId: 'status_prefix:1',
+        member: makeMember(setNickname),
+      });
+
+      await handler.handle(interaction);
+
+      expect(apiClient.resetStatusPrefix).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'status-prefix',
+        action: 'prefix-failed',
+      });
+      expect(interaction.editReply as Mock).toHaveBeenCalledWith({
+        content: 'errors.nicknamePermission',
+      });
+    });
+
+    it('reset 실패 시 other_error 는 genericError 응답을 유지하며 prefix-failed 1회다', async () => {
+      apiClient.resetStatusPrefix.mockResolvedValue({
+        success: true,
+        originalNickname: 'nick',
+        message: 'ok',
+      });
+      const interaction = makeInteraction({
+        customId: 'status_reset:1',
+        member: makeMember(vi.fn().mockRejectedValue(new Error('network error'))),
+      });
+
+      await handler.handle(interaction);
+
+      expect(interaction.editReply as Mock).toHaveBeenCalledWith({
+        content: 'errors.genericError',
+      });
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'status-prefix',
+        action: 'prefix-failed',
+      });
+    });
+
+    it('reset API success=false(원본 닉네임 없음)이면 prefix-failed 를 기록하지 않는다', async () => {
+      apiClient.resetStatusPrefix.mockResolvedValue({ success: false, message: 'no record' });
+      const setNickname = vi.fn();
+      const interaction = makeInteraction({
+        customId: 'status_reset:1',
+        member: makeMember(setNickname),
+      });
+
+      await handler.handle(interaction);
+
+      expect(setNickname).not.toHaveBeenCalled();
       expect(apiClient.recordAutoAction).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['apply', 'status_prefix:1'],
+      ['reset', 'status_reset:1'],
+    ])(
+      '%s — 멤버를 해석할 수 없으면(isGuildMember false) 계측하지 않는다',
+      async (_label, customId) => {
+        const interaction = makeInteraction({ customId, member: null });
+
+        await handler.handle(interaction);
+
+        expect(apiClient.applyStatusPrefix).not.toHaveBeenCalled();
+        expect(apiClient.resetStatusPrefix).not.toHaveBeenCalled();
+        expect(apiClient.recordAutoAction).not.toHaveBeenCalled();
+      },
+    );
+
+    it('API 왕복 실패(바깥 catch — 닉네임 변경 시도 전)에서는 계측하지 않는다', async () => {
+      apiClient.applyStatusPrefix.mockRejectedValue(new Error('api down'));
+      const setNickname = vi.fn();
+      const interaction = makeInteraction({
+        customId: 'status_prefix:1',
+        member: makeMember(setNickname),
+      });
+
+      await handler.handle(interaction);
+
+      expect(setNickname).not.toHaveBeenCalled();
+      expect(apiClient.recordAutoAction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['apply', 'status_prefix:1'],
+      ['reset', 'status_reset:1'],
+    ])(
+      '%s 실패 계측의 recordAutoAction 이 reject 해도 interaction 응답은 정상 완료된다(fire-and-forget)',
+      async (_label, customId) => {
+        apiClient.applyStatusPrefix.mockResolvedValue({
+          success: true,
+          newNickname: '[뉴닉]nick',
+          message: 'ok',
+        });
+        apiClient.resetStatusPrefix.mockResolvedValue({
+          success: true,
+          originalNickname: 'nick',
+          message: 'ok',
+        });
+        apiClient.recordAutoAction.mockRejectedValue(new Error('bot-api down'));
+        const interaction = makeInteraction({
+          customId,
+          member: makeMember(vi.fn().mockRejectedValue(new Error('network error'))),
+        });
+
+        await expect(handler.handle(interaction)).resolves.toBeUndefined();
+
+        expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+        expect(interaction.editReply as Mock).toHaveBeenCalledWith({
+          content: 'errors.genericError',
+        });
+      },
+    );
   });
 
   it('recordAutoAction이 reject해도 interaction 응답은 정상 완료된다', async () => {

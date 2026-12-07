@@ -91,7 +91,10 @@ export interface PremiumEntitlementState {
 }
 
 /** 부여 출처. DB `entitlement.source` 컬럼 값과 1:1. */
-export type EntitlementSource = 'paddle' | 'coupon' | 'comp_test' | 'grandfather';
+export type EntitlementSource = 'paddle' | 'creem' | 'coupon' | 'comp_test' | 'grandfather';
+
+/** 결제사 식별자. 원장 `source` 가 결제 출처일 때의 값과 같다. */
+export type PaymentProvider = 'paddle' | 'creem';
 
 /** DB `entitlement.status` 컬럼 값(행 상태). 판정 결과 `EntitlementStatus` 와 다른 개념이라 타입명을 분리한다. */
 export type EntitlementRowStatus = 'active' | 'revoked';
@@ -180,14 +183,53 @@ export interface UserCheckoutIntentRequest {
   currency: 'KRW' | 'USD';
 }
 
-/** Checkout intent 발급 응답. `intent` 는 서명된 불투명 토큰, `expiresAt` 은 ISO 문자열. */
-export interface CheckoutIntentResponse {
+/**
+ * Checkout intent 발급 응답(Paddle). `intent` 는 서명된 불투명 토큰, `expiresAt` 은 ISO 문자열.
+ * `provider` 키는 서버가 싣지 않는다(키 고정 e2e 단언 보호) — 없으면 paddle 로 읽는다.
+ */
+export interface PaddleCheckoutIntentResponse {
+  provider?: 'paddle';
   intent: string;
   priceId: string;
   expiresAt: string;
   /** U8-A: Plus 12개월 런칭가 기간·해당 통화 할인이 설정된 경우에만 서버가 붙인다. 없으면 상시가. */
   discountId?: string;
 }
+
+/** Checkout intent 발급 응답(Creem) — 결제창이 아니라 호스팅 결제 페이지로 리디렉트한다. */
+export interface CreemCheckoutIntentResponse {
+  provider: 'creem';
+  checkoutUrl: string;
+  expiresAt: string;
+}
+
+/** Checkout intent 발급 응답. `provider` 가 없거나 'paddle' 이면 Paddle 응답이다. */
+export type CheckoutIntentResponse = PaddleCheckoutIntentResponse | CreemCheckoutIntentResponse;
+
+/**
+ * `POST /api/subscription/checkout/creem/return` 요청 body — Creem 복귀 URL 의 쿼리 문자열 원문(선행 `?` 허용).
+ * 표시용 서명 확인이며 원장은 바꾸지 않는다(상태 확정은 웹훅만).
+ */
+export interface CreemReturnVerifyRequest {
+  query: string;
+}
+
+/** 복귀 URL 서명 확인 결과. `false` 여도 결제 성공 여부와 무관하다(해금은 entitlement 스냅샷만 본다). */
+export interface CreemReturnVerifyResponse {
+  isValid: boolean;
+}
+
+/**
+ * 결제사 고객 포털 링크(plan §5.3 4-2) — `GET …/subscription/manage-link`. 요청마다 발급하며 저장하지 않는다.
+ * `authenticated` = 로그인 없이 열리는 개인 링크(Creem customers/billing), `login` = 결제사 포털 로그인 화면(길드).
+ */
+export interface SubscriptionManageLinkResponse {
+  url: string;
+  kind: 'authenticated' | 'login';
+}
+
+/** Creem API 환경(`CREEM_ENVIRONMENT`). 저널 `environment` 는 `test` → `sandbox`, `live` → `live` 로 변환한다. */
+export type CreemEnvironment = 'test' | 'live';
 
 /**
  * 플랜별 결제 표면 열림 여부. 로그인 응답(`checkout-config`)에서는 "이 사용자에게 보여도 되는가",
@@ -198,11 +240,15 @@ export interface CheckoutPlanAvailability {
   plus: boolean;
 }
 
-/** `GET /api/users/me/subscription/checkout-config` 응답 — 숨김 진입점 렌더 여부와 Paddle.js 초기화 값. */
+/**
+ * `GET /api/users/me/subscription/checkout-config` 응답 — 숨김 진입점 렌더 여부와 결제사 초기화 값.
+ * Paddle 응답은 `provider` 를 싣지 않는다(없으면 paddle). Creem 이면 `provider: 'creem'` · `environment` 는 Creem 값 · `clientToken` 없음.
+ */
 export interface CheckoutConfigResponse {
   /** `plans.pro || plans.plus`. 하위호환 필드. */
   isAvailable: boolean;
-  environment?: PaddleEnvironment;
+  provider?: PaymentProvider;
+  environment?: PaddleEnvironment | CreemEnvironment;
   clientToken?: string;
   /** U8-A: 서버는 항상 채운다. 롤아웃 구간의 구 API 응답 대비로 optional(웹은 `plans ? plans[scope] : isAvailable`). */
   plans?: CheckoutPlanAvailability;
@@ -231,7 +277,9 @@ export interface PricingLaunchInfo {
  * `GET /api/subscription/pricing-config` 응답(무인증·모드 불문). 비밀값은 싣지 않는다 —
  * client token 은 브라우저 노출 전제, Price/할인 ID 는 비밀이 아니다.
  */
-export interface PricingConfigResponse {
+export interface PaddlePricingConfigResponse {
+  /** 서버가 싣지 않는다(5키 고정 단언 보호) — 없으면 paddle. */
+  provider?: 'paddle';
   environment: PaddleEnvironment;
   /** 미설정이면 null — 웹은 PricePreview 를 건너뛰고 숫자 없는 폴백을 그린다. */
   clientToken: string | null;
@@ -239,6 +287,45 @@ export interface PricingConfigResponse {
   launch: PricingLaunchInfo | null;
   open: CheckoutPlanAvailability;
 }
+
+/**
+ * Creem 가격 한 건 — 단일 상품 그룹(6상품, ONYU-306). 청구 금액은 Creem 상품 조회값, `krwReference` 는 서버 설정 참고가
+ * (모든 행에 싣고 웹이 ko 로케일에만 표시). 청구 통화는 `currencyCode` 이고 요청 통화 태그는 싣지 않는다.
+ */
+export type CreemPricingPriceEntry = PlanCycle & {
+  productId: string;
+  /** 청구 금액(최소 단위 = 센트). */
+  amountMinor: number;
+  currencyCode: 'USD';
+  taxMode: 'inclusive' | 'exclusive';
+  /** 원화 참고가(정수 원). 미설정이면 생략. */
+  krwReference?: number;
+};
+
+/** Creem 런칭가 정보 — 객체가 있다 = 기간 내 + 할인 코드 설정. 코드 자체는 싣지 않는다. */
+export interface CreemPricingLaunchInfo {
+  plan: 'plus';
+  cycle: 12;
+  /**
+   * 할인 후 첫 결제 금액(센트) — 서버가 Creem 할인 코드를 조회해 계산한다.
+   * 조회 실패 · 적용 상품 불일치면 생략한다(웹은 정가를 표시).
+   */
+  amountMinor?: number;
+  /** 종료 시각(ISO). */
+  endsAt: string;
+}
+
+/** `pricing-config` 의 Creem 응답. 비밀값은 싣지 않는다. */
+export interface CreemPricingConfigResponse {
+  provider: 'creem';
+  environment: CreemEnvironment;
+  prices: CreemPricingPriceEntry[];
+  launch: CreemPricingLaunchInfo | null;
+  open: CheckoutPlanAvailability;
+}
+
+/** `pricing-config` 응답 — `provider` 가 없거나 'paddle' 이면 Paddle 응답이다. */
+export type PricingConfigResponse = PaddlePricingConfigResponse | CreemPricingConfigResponse;
 
 // ── U11 무료 쿠폰 캠페인 (추가형) ──
 

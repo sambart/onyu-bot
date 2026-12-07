@@ -528,9 +528,11 @@ describe('buildAdminAssistEmbed', () => {
         makeResponse({ kind: 'setting', recommendation, isQueryLanguageUnsupported: true }),
       );
 
+      // ONYU-258(2026-12-02) — 지원 4개 언어 기준 + "언어 설정을 바꾸면 그 언어로 답한다" 안내(plan §3-3)
       expect(findNoticeField(json)?.value).toBe(
-        '관리 도우미는 현재 한국어와 영어만 지원하니, 한국어나 영어로 물어봐 주세요.',
+        '관리 도우미는 언어 설정(한국어 · 영어 · 포르투갈어 · 일본어)에 맞춰 답하니, 다른 지원 언어로 답을 받으려면 언어 설정을 바꿔 주세요.',
       );
+      expect(findNoticeField(json)?.value).not.toContain('한국어와 영어만');
       expect(json.description).toBe('짧은 설명입니다.');
     });
 
@@ -540,7 +542,10 @@ describe('buildAdminAssistEmbed', () => {
         { ...context, locale: 'en' },
       ).toJSON();
 
-      expect(findNoticeField(json)?.value).toContain('only Korean and English');
+      expect(findNoticeField(json)?.value).toBe(
+        'The admin assistant answers in your language setting (Korean, English, Portuguese, or Japanese), so change your language setting to get answers in another supported language.',
+      );
+      expect(findNoticeField(json)?.value).not.toContain('only Korean and English');
     });
 
     it('false·필드 부재(구버전 API)면 안내 필드가 없다', () => {

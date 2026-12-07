@@ -178,6 +178,7 @@ export class RankCommand {
       result,
       noActivityKey: 'commands.meNoActivity',
       attachmentName: 'profile.png',
+      displayName: target.displayName,
     });
 
     await interaction.editReply(reply);

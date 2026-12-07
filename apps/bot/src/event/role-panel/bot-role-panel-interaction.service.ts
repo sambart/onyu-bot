@@ -112,19 +112,29 @@ export class RolePanelInteractionService {
         });
       }
       // D5 — role-panel 훅은 공개 진입점 1지점에서 status → action 매핑으로 기록한다
-      // (F-USAGE-042, fire-and-forget). catch 경로(mapDiscordError)는 기록하지 않는다.
+      // (F-USAGE-042, fire-and-forget). 실패 상태(NO_PERMISSION · UNKNOWN_ROLE)는 catch 경로도 같은 매핑으로 기록한다.
       this.recordRoleAction(guildId, result.status);
       return { ...result, localeTag };
     } catch (error) {
-      return { ...this.mapDiscordError(error, { guildId, userId }), localeTag };
+      // mapDiscordError 가 rethrow 하는 비-권한 예외는 여기 도달하지 못해 기록되지 않는다
+      const failure = this.mapDiscordError(error, { guildId, userId });
+      this.recordRoleAction(guildId, failure.status);
+      return { ...failure, localeTag };
     }
   }
 
   /**
    * status → action 매핑으로 자동 동작을 기록한다(D5, F-USAGE-042). GRANTED→role-granted,
-   * REMOVED→role-revoked, SWAPPED→role-granted+role-revoked 각 1회. 그 외 상태는 기록 없음.
+   * REMOVED→role-revoked, SWAPPED→role-granted+role-revoked 각 1회. NO_PERMISSION · UNKNOWN_ROLE→role-failed
+   * 1회(ONYU-293 — 전부 실패해 부분 성공이 없을 때만 이 상태가 된다). 그 외 상태는 기록 없음.
    */
   private recordRoleAction(guildId: string, status: RolePanelInteractionStatus): void {
+    if (status === 'NO_PERMISSION' || status === 'UNKNOWN_ROLE') {
+      void this.apiClient
+        .recordAutoAction({ guildId, domain: 'role-panel', action: 'role-failed' })
+        // SDK post() 의 logReqFailure 가 실패를 이미 로그로 남김 — 계측 실패가 실패 응답을 막지 않는다
+        .catch(() => undefined);
+    }
     if (status === 'GRANTED' || status === 'SWAPPED') {
       void this.apiClient
         .recordAutoAction({ guildId, domain: 'role-panel', action: 'role-granted' })

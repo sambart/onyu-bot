@@ -45,10 +45,70 @@ describe('me-badges-card', () => {
   });
 
   it('buildBadgesReply — ok 면 badges.png 첨부 1개, ok:false 면 null', () => {
-    const reply = buildBadgesReply({ ok: true, data: { imageBase64: 'cG5n' } });
+    const reply = buildBadgesReply({
+      i18n,
+      locale: 'ko',
+      displayName: 'Alice',
+      result: { ok: true, data: { imageBase64: 'cG5n' } },
+    });
     expect(reply?.files).toHaveLength(1);
     expect(reply?.files[0].name).toBe('badges.png');
-    expect(buildBadgesReply({ ok: false, data: null })).toBeNull();
+    expect(
+      buildBadgesReply({
+        i18n,
+        locale: 'ko',
+        displayName: 'Alice',
+        result: { ok: false, data: null },
+      }),
+    ).toBeNull();
+  });
+
+  it('ONYU-280 — 첨부 설명(alt)과 요약 텍스트를 로케일별로 싣고, 요약의 표시명은 마크다운을 이스케이프한다', () => {
+    const ko = buildBadgesReply({
+      i18n,
+      locale: 'ko',
+      displayName: 'a_b*',
+      result: { ok: true, data: { imageBase64: 'cG5n' } },
+    });
+    expect(ko?.files[0].description).toBe('a_b* 님의 Onyu 뱃지 컬렉션 카드');
+    expect(ko?.content).toBe('**a\\_b\\*** 님의 뱃지 컬렉션이에요.');
+
+    const en = buildBadgesReply({
+      i18n,
+      locale: 'en',
+      displayName: 'Alice',
+      result: { ok: true, data: { imageBase64: 'cG5n' } },
+    });
+    expect(en?.files[0].description).toBe('Onyu badge collection card for Alice');
+    expect(en?.content).toBe("**Alice**'s badge collection.");
+  });
+
+  it('ONYU-286 — summary 가 있으면 획득 수 줄을 4로케일로 덧붙이고, 없으면 첫 줄만 싣는다', () => {
+    const summary = { earnedCount: 3, totalCount: 10 };
+    const expected: Record<string, string> = {
+      ko: '**Alice** 님의 뱃지 컬렉션이에요.\n3/10개 획득',
+      en: "**Alice**'s badge collection.\n3/10 earned",
+      ja: '**Alice**さんのバッジコレクションです。\n3/10獲得',
+      pt: 'Coleção de emblemas de **Alice**.\n3/10 conquistados',
+    };
+    for (const [locale, content] of Object.entries(expected)) {
+      const reply = buildBadgesReply({
+        i18n,
+        locale,
+        displayName: 'Alice',
+        result: { ok: true, data: { imageBase64: 'cG5n' }, summary },
+      });
+      expect(reply?.content).toBe(content);
+    }
+
+    const legacy = buildBadgesReply({
+      i18n,
+      locale: 'ko',
+      displayName: 'Alice',
+      result: { ok: true, data: { imageBase64: 'cG5n' } },
+    });
+    expect(legacy?.content).toBe('**Alice** 님의 뱃지 컬렉션이에요.');
+    expect(legacy?.files).toHaveLength(1);
   });
 
   it('T-C7 — 성공 시 공개 deferReply(인자 없음) + badges.png editReply, 버튼 없음', async () => {
@@ -65,10 +125,12 @@ describe('me-badges-card', () => {
       locale: 'ko',
     });
     const payload = (interaction.editReply as Mock).mock.calls[0][0] as {
+      content: string;
       files: Array<{ name: string }>;
       components?: unknown;
     };
     expect(payload.files[0].name).toBe('badges.png');
+    expect(payload.content).toBe('**Alice** 님의 뱃지 컬렉션이에요.');
     expect(payload.components).toBeUndefined();
     expect(interaction.followUp).not.toHaveBeenCalled();
   });

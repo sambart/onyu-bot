@@ -268,7 +268,7 @@ export const ADMIN_ASSIST_BUILD_PREVIEW_TTL_MS = 30 * 60 * 1000;
  */
 export const ADMIN_ASSIST_BUILD_NEW_GUILD_MAX_CHANNELS = 4;
 
-/** 설계 전용 제외 사유 12값 — PR-1 `AdminAssistBuildExclusionReason` 9값은 그대로 재사용한다. */
+/** 설계 전용 제외 사유 13값 — PR-1 `AdminAssistBuildExclusionReason` 9값은 그대로 재사용한다. */
 export const ADMIN_ASSIST_BUILD_DESIGN_EXCLUSION_REASONS = [
   'already_exists',
   'duplicate_name',
@@ -282,6 +282,7 @@ export const ADMIN_ASSIST_BUILD_DESIGN_EXCLUSION_REASONS = [
   'limit_roles',
   'limit_ops',
   'limit_permission_roles',
+  'bot_cannot_view_parent_category',
 ] as const;
 
 /** 리모델링 전용 제외 사유 7값(ONYU-272 F-190 4항). */
@@ -295,7 +296,7 @@ export const ADMIN_ASSIST_BUILD_REMODEL_EXCLUSION_REASONS = [
   'requester_lockout',
 ] as const satisfies readonly ServerBuildRemodelExcludeReason[];
 
-/** 미리보기가 돌려줄 수 있는 제외 사유 전체(PR-1 9값 + 설계 12값 + 리모델링 7값 = 28). */
+/** 미리보기가 돌려줄 수 있는 제외 사유 전체(PR-1 9값 + 설계 13값 + 리모델링 7값 = 29). */
 export const ADMIN_ASSIST_BUILD_EXCLUSION_REASONS = [
   'bot_hierarchy',
   'protected_object',
@@ -375,10 +376,13 @@ export const ADMIN_ASSIST_BUILD_NOTICE_CODES = [
 
 // ───────────── 서버 구조 되돌리기(ONYU-214, G2-5 PR-4) ─────────────
 
-/** 되돌리기 남김 사유 9값 — 판정표 순서(위에서 아래, 첫 매치). 원장 `revertReasonCode` 화이트리스트. */
+/** 되돌리기 남김 사유 12값 — 판정표 순서(위에서 아래, 첫 매치). 원장 `revertReasonCode` 화이트리스트. */
 export const ADMIN_ASSIST_BUILD_REVERT_KEEP_REASONS = [
   'actor_forbidden',
   'onyu_referenced',
+  'protected_requester_role',
+  'protected_bot_role',
+  'protected_discord',
   'fingerprint_changed',
   'has_messages',
   'voice_occupied',

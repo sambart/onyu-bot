@@ -24,6 +24,8 @@ import type {
   GuildVoiceUserCount,
   LeaderboardDeniedReason,
   MeBadgesBotResponse,
+  MeBadgesCardSummary,
+  MeProfileCardSummary,
   MeRecapBotResponse,
   MessageCode,
   NewbieOnboardingFailureDto,
@@ -57,6 +59,8 @@ export type {
   GuildRoleSyncResult,
   GuildVoiceUserCount,
   MeBadgesBotResponse,
+  MeBadgesCardSummary,
+  MeProfileCardSummary,
   MeRecapBotResponse,
   NewbieOnboardingFailureDto,
   VoiceStateUpdateDto,
@@ -221,8 +225,11 @@ export interface CanvasCardResponse {
   days: number;
 }
 
-// 기존 MeProfileResponse를 CanvasCardResponse 별칭으로 치환 (하위 호환 유지)
-export type MeProfileResponse = CanvasCardResponse;
+/**
+ * `/me` 프로필 카드 응답 — 캔버스 공통 형식에 텍스트 요약 수치(ONYU-286)를 얹는다.
+ * `summary` 는 optional 이다 — 이전 API 응답에는 없으므로 봇은 수치 없는 문구로 폴백한다.
+ */
+export type MeProfileResponse = CanvasCardResponse & { summary?: MeProfileCardSummary };
 
 export type BestFriendCardResponse = CanvasCardResponse;
 

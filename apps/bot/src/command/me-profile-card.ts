@@ -1,9 +1,16 @@
 import type {
   BotApiClientService,
   GetMeProfileOptions,
+  MeProfileCardSummary,
   MeProfileResponse,
 } from '@onyu/bot-api-client';
-import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import {
+  ActionRowBuilder,
+  AttachmentBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  escapeMarkdown,
+} from 'discord.js';
 
 import type { BotI18nService } from '../common/application/bot-i18n.service';
 import { getWebUrl } from '../common/util/web-url.util';
@@ -91,6 +98,8 @@ interface BuildProfileCardReplyParams {
   noActivityKey: string;
   /** PNG 첨부 파일명(`/me`는 `profile.png`, `/rank` 본인 경로도 동일 카드이므로 `profile.png`) */
   attachmentName: string;
+  /** 카드 주인 표시명 — 첨부 설명(alt)·요약 텍스트에 쓴다(ONYU-280) */
+  displayName: string;
 }
 
 /**
@@ -100,7 +109,7 @@ interface BuildProfileCardReplyParams {
 export function buildProfileCardReply(
   params: BuildProfileCardReplyParams,
 ): ProfileCardReplyPayload {
-  const { i18n, locale, guildId, result, noActivityKey, attachmentName } = params;
+  const { i18n, locale, guildId, result, noActivityKey, attachmentName, displayName } = params;
   const buttonRow = buildProfileButtonRow({ i18n, locale, guildId, hasData: Boolean(result.data) });
 
   if (!result.data) {
@@ -111,6 +120,67 @@ export function buildProfileCardReply(
   }
 
   const imageBuffer = Buffer.from(result.data.imageBase64, 'base64');
-  const attachment = new AttachmentBuilder(imageBuffer, { name: attachmentName });
-  return { files: [attachment], components: [buttonRow] };
+  // 이미지를 보지 못하는 경우(스크린리더·이미지 차단)를 위해 첨부 설명과 요약 텍스트를 함께 싣는다(ONYU-280).
+  // 수치 줄은 API 가 summary 를 실어 줄 때만 붙인다(ONYU-286) — 없으면(이전 API · 이전 캐시) 첫 줄만.
+  const attachment = new AttachmentBuilder(imageBuffer, {
+    name: attachmentName,
+    description: i18n.t(locale, 'commands.meProfileAttachmentDescription', {
+      name: displayName,
+      days: result.days,
+    }),
+  });
+  const headline = i18n.t(locale, 'commands.meProfileSummary', {
+    name: escapeMarkdown(displayName),
+    days: result.days,
+  });
+  const statsLine = result.summary ? buildProfileStatsLine(i18n, locale, result.summary) : '';
+  return {
+    content: statsLine ? `${headline}\n${statsLine}` : headline,
+    files: [attachment],
+    components: [buttonRow],
+  };
+}
+
+const SECONDS_PER_HOUR = 3600;
+const SECONDS_PER_MINUTE = 60;
+
+/** 음성 시간을 「음성 N시간 M분」 / 「음성 M분」 으로 — 1시간 미만이면 분만 쓴다. */
+function formatVoiceSegment(i18n: BotI18nService, locale: string, voiceSec: number): string {
+  const totalSec = Math.max(0, voiceSec);
+  const hours = Math.floor(totalSec / SECONDS_PER_HOUR);
+  const minutes = Math.floor((totalSec % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE);
+  const number = new Intl.NumberFormat(locale);
+  return hours > 0
+    ? i18n.t(locale, 'commands.meSummaryVoiceHours', {
+        hours: number.format(hours),
+        minutes: number.format(minutes),
+      })
+    : i18n.t(locale, 'commands.meSummaryVoiceMinutes', { minutes: number.format(minutes) });
+}
+
+/**
+ * 프로필 카드 수치 요약 한 줄(ONYU-286) — 음성 · 메시지 · 레벨 · 뱃지를 ` · ` 로 잇는다.
+ * 값이 null 인 항목(보기:음성의 메시지, 레벨 없음)은 빼고, 카드처럼 값을 지어내지 않는다.
+ */
+export function buildProfileStatsLine(
+  i18n: BotI18nService,
+  locale: string,
+  summary: MeProfileCardSummary,
+): string {
+  const number = new Intl.NumberFormat(locale);
+  const segments = [formatVoiceSegment(i18n, locale, summary.voiceSec)];
+  if (summary.messageCount !== null) {
+    segments.push(
+      i18n.t(locale, 'commands.meSummaryMessages', { count: number.format(summary.messageCount) }),
+    );
+  }
+  if (summary.level !== null) {
+    segments.push(
+      i18n.t(locale, 'commands.meSummaryLevel', { level: number.format(summary.level) }),
+    );
+  }
+  segments.push(
+    i18n.t(locale, 'commands.meSummaryBadges', { count: number.format(summary.badgeCount) }),
+  );
+  return segments.join(' · ');
 }

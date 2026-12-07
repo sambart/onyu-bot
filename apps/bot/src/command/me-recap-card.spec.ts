@@ -81,11 +81,15 @@ describe('me-recap-card', () => {
     expect(interaction.deferReply).toHaveBeenCalledWith();
     const payload = (interaction.editReply as Mock).mock.calls[0][0] as {
       content: string;
-      files: Array<{ name: string }>;
+      files: Array<{ name: string; description?: string }>;
       components: Array<{ components: Array<{ toJSON: () => Record<string, unknown> }> }>;
     };
     expect(payload.files[0].name).toBe('recap.png');
     expect(payload.content).toBe('2026 결산 · 1,234시간 · 올빼미');
+    // ONYU-280 — 첨부 설명(alt)에 표시명과 한 줄 요약을 싣는다
+    expect(payload.files[0].description).toBe(
+      'Alice 님의 결산 카드 · 2026 결산 · 1,234시간 · 올빼미',
+    );
     const buttons = payload.components[0].components.map((b) => b.toJSON());
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).not.toHaveProperty('custom_id');

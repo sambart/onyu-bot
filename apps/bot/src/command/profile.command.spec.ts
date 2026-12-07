@@ -141,11 +141,15 @@ describe('ProfileCommand', () => {
       expect(interaction.deferReply).toHaveBeenCalledWith();
 
       const call = (interaction.editReply as Mock).mock.calls[0][0] as {
-        files: Array<{ name: string }>;
+        content: string;
+        files: Array<{ name: string; description?: string }>;
         components: Array<{ components: Array<{ toJSON: () => Record<string, unknown> }> }>;
       };
       expect(call.files).toHaveLength(1);
       expect(call.files[0].name).toBe('profile.png');
+      // ONYU-280 — 첨부 설명(alt)과 요약 텍스트(활동 기간)가 함께 실린다
+      expect(call.files[0].description).toMatch(/프로필 카드 · 최근 \d+일 활동$/);
+      expect(call.content).toMatch(/님의 최근 \d+일 활동 프로필이에요\.$/);
 
       const buttons = call.components[0].components.map((b) => b.toJSON());
       expect(buttons).toHaveLength(3);

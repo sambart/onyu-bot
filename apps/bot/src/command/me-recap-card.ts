@@ -98,20 +98,30 @@ export function buildRecapReadyReply(params: {
   i18n: BotI18nService;
   locale: string;
   guildId: string;
+  /** 카드 주인 표시명 — 첨부 설명(alt)에 쓴다(ONYU-280) */
+  displayName: string;
   result: MeRecapBotResponse;
 }): {
   content: string;
   files: AttachmentBuilder[];
   components: ActionRowBuilder<ButtonBuilder>[];
 } | null {
-  const { i18n, locale, guildId, result } = params;
+  const { i18n, locale, guildId, displayName, result } = params;
   if (!result.ok || result.status !== 'ready' || !result.data || !result.summary) {
     return null;
   }
   const imageBuffer = Buffer.from(result.data.imageBase64, 'base64');
+  const summaryLine = buildRecapSummaryContent(i18n, locale, result.summary);
+  const attachment = new AttachmentBuilder(imageBuffer, {
+    name: RECAP_ATTACHMENT_NAME,
+    description: i18n.t(locale, 'commands.meRecapAttachmentDescription', {
+      name: displayName,
+      summary: summaryLine,
+    }),
+  });
   return {
-    content: buildRecapSummaryContent(i18n, locale, result.summary),
-    files: [new AttachmentBuilder(imageBuffer, { name: RECAP_ATTACHMENT_NAME })],
+    content: summaryLine,
+    files: [attachment],
     components: [buildRecapButtonRow(i18n, locale, guildId)],
   };
 }
@@ -188,7 +198,7 @@ export async function handleRecapView(params: HandleRecapViewParams): Promise<vo
       locale: parseLocale(locale),
     });
 
-    const ready = buildRecapReadyReply({ i18n, locale, guildId, result });
+    const ready = buildRecapReadyReply({ i18n, locale, guildId, displayName, result });
     if (ready) {
       await interaction.editReply(ready);
       return;

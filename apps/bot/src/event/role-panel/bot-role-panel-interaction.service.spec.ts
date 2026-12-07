@@ -859,7 +859,8 @@ describe('RolePanelInteractionService', () => {
       await firstPromise;
     });
 
-    it('NO_PERMISSION(전부 실패) → 기록하지 않는다(0회)', async () => {
+    // ONYU-293 — 종전 "NO_PERMISSION 은 기록하지 않는다" 단언을 role-failed 1회로 뒤집는다(F-USAGE-035)
+    it('NO_PERMISSION(전부 실패) → role-failed 1회만 기록한다(role-granted 미기록)', async () => {
       apiClient.getRolePanelConfig.mockResolvedValue(makeConfigResponse('GRANT'));
       const member = makeMember({ hasRole: false });
       (member.roles.add as Mock).mockRejectedValue(makeDiscordAPIError(50013, 403));
@@ -867,7 +868,200 @@ describe('RolePanelInteractionService', () => {
       const result = await service.handle(makeInput({ member }));
 
       expect(result.status).toBe('NO_PERMISSION');
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'role-panel',
+        action: 'role-failed',
+      });
+    });
+
+    it('UNKNOWN_ROLE(10011, 전부 실패) → role-failed 1회 기록한다', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue(makeConfigResponse('GRANT'));
+      const member = makeMember({ hasRole: false });
+      (member.roles.add as Mock).mockRejectedValue(makeDiscordAPIError(10011));
+
+      const result = await service.handle(makeInput({ member }));
+
+      expect(result.status).toBe('UNKNOWN_ROLE');
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'role-panel',
+        action: 'role-failed',
+      });
+    });
+
+    it('403 status(위계 위반, code 상이) → NO_PERMISSION 이고 role-failed 1회다', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue(makeConfigResponse('GRANT'));
+      const member = makeMember({ hasRole: false });
+      (member.roles.add as Mock).mockRejectedValue(makeDiscordAPIError(99999, 403));
+
+      const result = await service.handle(makeInput({ member }));
+
+      expect(result.status).toBe('NO_PERMISSION');
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'role-panel',
+        action: 'role-failed',
+      });
+    });
+
+    it('TOGGLE 회수 실패(전부 실패) → role-failed 1회, role-revoked 는 기록하지 않는다(지급 · 회수 구분 없음)', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue(makeConfigResponse('TOGGLE'));
+      const member = makeMember({ hasRole: true });
+      (member.roles.remove as Mock).mockRejectedValue(makeDiscordAPIError(50013, 403));
+
+      const result = await service.handle(makeInput({ member }));
+
+      expect(result.status).toBe('NO_PERMISSION');
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'role-panel',
+        action: 'role-failed',
+      });
+    });
+
+    it('역할 2개 전부 실패해도 role-failed 는 클릭당 1회다(역할 단위가 아님)', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue(makeExclusiveConfigResponse());
+      const member = makeMember({ ownedRoleIds: [] });
+      (member.roles.add as Mock).mockRejectedValue(makeDiscordAPIError(50013, 403));
+
+      const result = await service.handle(makeInput({ buttonId: 10, member }));
+
+      expect(result.status).toBe('NO_PERMISSION');
+      expect(member.roles.add).toHaveBeenCalledTimes(2);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+    });
+
+    it('역할마다 다른 실패(10011 + 50013, 적용 0건)여도 최종 상태 1건 → role-failed 1회다', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue(makeExclusiveConfigResponse());
+      const member = makeMember({ ownedRoleIds: [] });
+      (member.roles.add as Mock).mockImplementation(async (roleId: string) => {
+        throw roleId === 'role-member'
+          ? makeDiscordAPIError(10011)
+          : makeDiscordAPIError(50013, 403);
+      });
+
+      const result = await service.handle(makeInput({ buttonId: 10, member }));
+
+      expect(result.status).toBe('NO_PERMISSION');
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'role-panel',
+        action: 'role-failed',
+      });
+    });
+
+    it('부분 성공(역할 2개 중 1개 50013) → GRANTED + role-granted 1회만, role-failed 는 기록하지 않는다', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue(makeExclusiveConfigResponse());
+      const member = makeMember({ ownedRoleIds: [] });
+      (member.roles.add as Mock).mockImplementation(async (roleId: string) => {
+        if (roleId === 'role-member') {
+          throw makeDiscordAPIError(50013, 403);
+        }
+      });
+
+      const result = await service.handle(makeInput({ buttonId: 10, member }));
+
+      expect(result.status).toBe('GRANTED');
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'role-panel',
+        action: 'role-granted',
+      });
+    });
+
+    it('catch 경로(mapDiscordError) — 흐름 중 던져진 50013 도 NO_PERMISSION 으로 role-failed 1회 기록한다', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue(makeConfigResponse('GRANT'));
+      const member = makeMember({ hasRole: false });
+      (member.roles.cache.has as Mock).mockImplementation(() => {
+        throw makeDiscordAPIError(50013, 403);
+      });
+
+      const result = await service.handle(makeInput({ member }));
+
+      expect(result.status).toBe('NO_PERMISSION');
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'role-panel',
+        action: 'role-failed',
+      });
+    });
+
+    it('catch 경로(mapDiscordError) — 흐름 중 던져진 10011 은 UNKNOWN_ROLE 로 role-failed 1회 기록한다', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue(makeConfigResponse('GRANT'));
+      const member = makeMember({ hasRole: false });
+      (member.roles.cache.has as Mock).mockImplementation(() => {
+        throw makeDiscordAPIError(10011);
+      });
+
+      const result = await service.handle(makeInput({ member }));
+
+      expect(result.status).toBe('UNKNOWN_ROLE');
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'role-panel',
+        action: 'role-failed',
+      });
+    });
+
+    it('비-Discord 예외(재던짐) → 기록하지 않는다(0회) — 결과도 그대로 reject', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue(makeConfigResponse('GRANT'));
+      const member = makeMember({ hasRole: false });
+      (member.roles.add as Mock).mockRejectedValue(new Error('네트워크 오류'));
+
+      await expect(service.handle(makeInput({ member }))).rejects.toThrow('네트워크 오류');
+
       expect(apiClient.recordAutoAction).not.toHaveBeenCalled();
+    });
+
+    it('알 수 없는 코드의 DiscordAPIError(재던짐) → 기록하지 않는다(0회)', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue(makeConfigResponse('GRANT'));
+      const member = makeMember({ hasRole: false });
+      (member.roles.add as Mock).mockRejectedValue(makeDiscordAPIError(99999, 500));
+
+      await expect(service.handle(makeInput({ member }))).rejects.toBeInstanceOf(DiscordAPIError);
+
+      expect(apiClient.recordAutoAction).not.toHaveBeenCalled();
+    });
+
+    it('NOT_FOUND(config 조회 실패) → 기록하지 않는다(0회)', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue({ ok: false, data: null });
+
+      const result = await service.handle(makeInput());
+
+      expect(result.status).toBe('NOT_FOUND');
+      expect(apiClient.recordAutoAction).not.toHaveBeenCalled();
+    });
+
+    it('role-failed 계측의 recordAutoAction 이 reject 해도 NO_PERMISSION 결과는 불변이다(fire-and-forget)', async () => {
+      apiClient.recordAutoAction.mockRejectedValue(new Error('bot-api down'));
+      apiClient.getRolePanelConfig.mockResolvedValue(makeConfigResponse('GRANT'));
+      const member = makeMember({ hasRole: false });
+      (member.roles.add as Mock).mockRejectedValue(makeDiscordAPIError(50013, 403));
+
+      const result = await service.handle(makeInput({ member }));
+
+      expect(result.status).toBe('NO_PERMISSION');
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+    });
+
+    it('성공 상태에서는 role-failed 를 기록하지 않는다', async () => {
+      apiClient.getRolePanelConfig.mockResolvedValue(makeConfigResponse('GRANT'));
+      const member = makeMember({ hasRole: false });
+
+      await service.handle(makeInput({ member }));
+
+      expect(apiClient.recordAutoAction).not.toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'role-failed' }),
+      );
     });
   });
 });

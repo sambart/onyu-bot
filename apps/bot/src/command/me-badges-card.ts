@@ -1,7 +1,7 @@
 import type { Logger } from '@nestjs/common';
 import type { BotApiClientService, MeBadgesBotResponse } from '@onyu/bot-api-client';
 import { parseLocale } from '@onyu/shared';
-import { AttachmentBuilder, type ChatInputCommandInteraction } from 'discord.js';
+import { AttachmentBuilder, type ChatInputCommandInteraction, escapeMarkdown } from 'discord.js';
 
 import type { BotI18nService } from '../common/application/bot-i18n.service';
 import { replaceWithEphemeralNotice } from './me-recap-card';
@@ -22,13 +22,37 @@ interface HandleBadgesViewParams {
   logger: Logger;
 }
 
-/** 성공 응답을 PNG 첨부 페이로드로 변환한다. 이미지가 없으면 null. */
-export function buildBadgesReply(
-  result: MeBadgesBotResponse,
-): { files: AttachmentBuilder[] } | null {
+/**
+ * 성공 응답을 PNG 첨부 + 요약 텍스트 페이로드로 변환한다. 이미지가 없으면 null.
+ * 첨부 설명(alt)과 요약은 이미지를 보지 못하는 경우를 위한 텍스트 대안이다(ONYU-280).
+ */
+export function buildBadgesReply(params: {
+  i18n: BotI18nService;
+  locale: string;
+  displayName: string;
+  result: MeBadgesBotResponse;
+}): { content: string; files: AttachmentBuilder[] } | null {
+  const { i18n, locale, displayName, result } = params;
   if (!result.ok || !result.data) return null;
   const imageBuffer = Buffer.from(result.data.imageBase64, 'base64');
-  return { files: [new AttachmentBuilder(imageBuffer, { name: BADGES_ATTACHMENT_NAME })] };
+  const attachment = new AttachmentBuilder(imageBuffer, {
+    name: BADGES_ATTACHMENT_NAME,
+    description: i18n.t(locale, 'commands.meBadgesAttachmentDescription', { name: displayName }),
+  });
+  const headline = i18n.t(locale, 'commands.meBadgesSummary', {
+    name: escapeMarkdown(displayName),
+  });
+  // 획득 수 줄은 API 가 summary 를 실어 줄 때만 붙인다(ONYU-286) — 없으면(이전 API · 이전 캐시) 첫 줄만
+  const earnedLine = result.summary
+    ? i18n.t(locale, 'commands.meBadgesSummaryEarned', {
+        earned: result.summary.earnedCount,
+        total: result.summary.totalCount,
+      })
+    : '';
+  return {
+    content: earnedLine ? `${headline}\n${earnedLine}` : headline,
+    files: [attachment],
+  };
 }
 
 /**
@@ -57,7 +81,7 @@ export async function handleBadgesView(params: HandleBadgesViewParams): Promise<
       locale: parseLocale(locale),
     });
 
-    const reply = buildBadgesReply(result);
+    const reply = buildBadgesReply({ i18n, locale, displayName, result });
     if (reply) {
       await interaction.editReply(reply);
       return;
