@@ -361,6 +361,10 @@ export const MESSAGE_CODE = {
   INACTIVE_ACTION_HIERARCHY_DENIED: 'INACTIVE_ACTION_HIERARCHY_DENIED',
   /** Discord 조회 일시 실패로 위계를 판정할 수 없음(503). 조치는 실행되지 않았다. params 없음 */
   INACTIVE_ACTION_HIERARCHY_UNVERIFIABLE: 'INACTIVE_ACTION_HIERARCHY_UNVERIFIABLE',
+  /** 강제퇴장 대상 전원이 Onyu 봇 역할보다 위계가 높거나 같아 제외됨(400, F-INACTIVE-018). params 없음 */
+  INACTIVE_ACTION_BOT_HIERARCHY_DENIED: 'INACTIVE_ACTION_BOT_HIERARCHY_DENIED',
+  /** 강제퇴장 대상 전원이 이미 서버를 떠남(400, F-INACTIVE-018). params 없음 */
+  INACTIVE_ACTION_TARGETS_LEFT_GUILD: 'INACTIVE_ACTION_TARGETS_LEFT_GUILD',
   // ── 관리자 결제 관리 (U9b — docs/plans/u9b-admin-billing.md §4-B) ──
   /** 회수 대상 원장 행이 없음(404). params 없음 */
   ADMIN_ENTITLEMENT_NOT_FOUND: 'ADMIN_ENTITLEMENT_NOT_FOUND',

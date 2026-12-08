@@ -13,6 +13,7 @@ import { DiscordConfig } from './config/discord.config';
 import { BotEventModule } from './event/bot-event.module';
 import { BotMetricsModule } from './monitoring/bot-metrics.module';
 import { InteractionDiagnosticsModule } from './monitoring/interaction-diagnostics/interaction-diagnostics.module';
+import { foldExtraLogArgsHook } from './monitoring/logging/fold-extra-log-args';
 import { BotSchedulerModule } from './scheduler/bot-scheduler.module';
 
 const METRICS_PATH = '/metrics';
@@ -36,6 +37,8 @@ const AUTO_LOGGING_IGNORED_PATHS: readonly string[] = [
         return {
           pinoHttp: {
             level: isProduction ? 'info' : 'debug',
+            // logger.warn(msg, err.stack) 등 pino 가 버리는 추가 인자(스택 · Error)를 err · extra 필드로 옮긴다
+            hooks: { logMethod: foldExtraLogArgsHook },
             autoLogging: {
               ignore: (req: IncomingMessage) => AUTO_LOGGING_IGNORED_PATHS.includes(req.url ?? ''),
             },

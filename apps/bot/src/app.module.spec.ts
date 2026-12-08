@@ -19,6 +19,7 @@ import { LoggerModule, PARAMS_PROVIDER_TOKEN } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from './app.module';
+import { foldExtraLogArgsHook } from './monitoring/logging/fold-extra-log-args';
 
 interface DynamicModule {
   module: unknown;
@@ -101,6 +102,17 @@ describe('AppModule', () => {
       const result = useFactory(mockConfig) as { pinoHttp: { level: string } };
 
       expect(result.pinoHttp.level).toBe('debug');
+    });
+
+    it('logMethod 훅으로 추가 인자(스택)를 err 필드로 옮긴다 (pino 가 버리는 인자 보존)', () => {
+      const useFactory = getUseFactory();
+      const mockConfig = { get: vi.fn().mockReturnValue('production') } as unknown as ConfigService;
+
+      const result = useFactory(mockConfig) as {
+        pinoHttp: { hooks?: { logMethod?: unknown } };
+      };
+
+      expect(result.pinoHttp.hooks?.logMethod).toBe(foldExtraLogArgsHook);
     });
 
     it('production 환경에서 pino-pretty transport가 없다', () => {

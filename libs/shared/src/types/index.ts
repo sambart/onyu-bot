@@ -236,7 +236,12 @@ export type {
 } from './admin-log';
 export type { AiPersonaKey } from './ai-persona';
 export { AI_PERSONA_KEYS, DEFAULT_AI_PERSONA, isAiPersonaKey } from './ai-persona';
-export type { AccessTokenPayload, AuthTokenPair } from './auth';
+export type {
+  AccessTokenPayload,
+  AuthTokenPair,
+  GuildViewerRolesResponse,
+  SetGuildViewerRolesRequest,
+} from './auth';
 export type {
   AutoChannelButtonClickDto,
   AutoChannelButtonResult,
