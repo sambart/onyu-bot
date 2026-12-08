@@ -14,6 +14,7 @@ import { BotEventModule } from './event/bot-event.module';
 import { BotMetricsModule } from './monitoring/bot-metrics.module';
 import { InteractionDiagnosticsModule } from './monitoring/interaction-diagnostics/interaction-diagnostics.module';
 import { foldExtraLogArgsHook } from './monitoring/logging/fold-extra-log-args';
+import { resolveLogLevel } from './monitoring/logging/log-level';
 import { BotSchedulerModule } from './scheduler/bot-scheduler.module';
 
 const METRICS_PATH = '/metrics';
@@ -36,7 +37,8 @@ const AUTO_LOGGING_IGNORED_PATHS: readonly string[] = [
         const isProduction = config.get('NODE_ENV') === 'production';
         return {
           pinoHttp: {
-            level: isProduction ? 'info' : 'debug',
+            // 봇은 env 스키마 검증이 없어 허용값 밖이면 여기서 throw 해 부팅을 멈춘다
+            level: resolveLogLevel(config.get<string>('LOG_LEVEL'), isProduction),
             // logger.warn(msg, err.stack) 등 pino 가 버리는 추가 인자(스택 · Error)를 err · extra 필드로 옮긴다
             hooks: { logMethod: foldExtraLogArgsHook },
             autoLogging: {

@@ -113,6 +113,30 @@ describe('BotApiClientService 실패 로그 구조화 (A1)', () => {
     expect(errorSpy.mock.calls[0][0]).toMatchObject({ status: null, code: 'ECONNREFUSED' });
   });
 
+  it('요청마다 UUID x-request-id 를 보내고 실패 로그 requestId 에 같은 값을 남긴다 (ONYU-316)', async () => {
+    const received: (string | undefined)[] = [];
+    const server = http.createServer((req, res) => {
+      const header = req.headers['x-request-id'];
+      received.push(Array.isArray(header) ? header[0] : header);
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ message: 'boom' }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo; // as: listen(0) 뒤 TCP 서버의 address() 는 AddressInfo
+    closeServer = () => new Promise<void>((resolve) => server.close(() => resolve()));
+    const service = makeService(`http://127.0.0.1:${port}`);
+
+    await expect(service.getUserLocale(USER_ID)).rejects.toThrow();
+    await expect(service.getUserLocale(USER_ID)).rejects.toThrow();
+
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    expect(received).toHaveLength(2);
+    expect(received[0]).toMatch(uuid);
+    expect(received[1]).not.toBe(received[0]);
+    expect(errorSpy.mock.calls[0][0]).toMatchObject({ requestId: received[0] });
+    expect(errorSpy.mock.calls[1][0]).toMatchObject({ requestId: received[1] });
+  });
+
   it('로그 페이로드에 Authorization 헤더·BOT_API_KEY·axios config 가 직렬화되지 않는다', async () => {
     const { baseURL, close } = await startServer(500, { message: 'boom' });
     closeServer = close;

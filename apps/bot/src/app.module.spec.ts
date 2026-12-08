@@ -86,7 +86,9 @@ describe('AppModule', () => {
 
     it('production 환경에서 pinoHttp.level이 info다', () => {
       const useFactory = getUseFactory();
-      const mockConfig = { get: vi.fn().mockReturnValue('production') } as unknown as ConfigService;
+      const mockConfig = {
+        get: vi.fn((key: string) => (key === 'NODE_ENV' ? 'production' : undefined)),
+      } as unknown as ConfigService;
 
       const result = useFactory(mockConfig) as { pinoHttp: { level: string } };
 
@@ -96,7 +98,7 @@ describe('AppModule', () => {
     it('development 환경에서 pinoHttp.level이 debug다', () => {
       const useFactory = getUseFactory();
       const mockConfig = {
-        get: vi.fn().mockReturnValue('development'),
+        get: vi.fn((key: string) => (key === 'NODE_ENV' ? 'development' : undefined)),
       } as unknown as ConfigService;
 
       const result = useFactory(mockConfig) as { pinoHttp: { level: string } };
@@ -104,9 +106,24 @@ describe('AppModule', () => {
       expect(result.pinoHttp.level).toBe('debug');
     });
 
+    it('LOG_LEVEL 이 있으면 그 값을 쓰고, 허용값 밖이면 부팅(useFactory)이 실패한다 (ONYU-316)', () => {
+      const useFactory = getUseFactory();
+      const makeConfig = (logLevel: string) =>
+        ({
+          get: vi.fn((key: string) => (key === 'NODE_ENV' ? 'production' : logLevel)),
+        }) as unknown as ConfigService; // as: useFactory 는 get 만 쓴다
+
+      const result = useFactory(makeConfig('warn')) as { pinoHttp: { level: string } };
+
+      expect(result.pinoHttp.level).toBe('warn');
+      expect(() => useFactory(makeConfig('verbose'))).toThrow(/LOG_LEVEL/);
+    });
+
     it('logMethod 훅으로 추가 인자(스택)를 err 필드로 옮긴다 (pino 가 버리는 인자 보존)', () => {
       const useFactory = getUseFactory();
-      const mockConfig = { get: vi.fn().mockReturnValue('production') } as unknown as ConfigService;
+      const mockConfig = {
+        get: vi.fn((key: string) => (key === 'NODE_ENV' ? 'production' : undefined)),
+      } as unknown as ConfigService;
 
       const result = useFactory(mockConfig) as {
         pinoHttp: { hooks?: { logMethod?: unknown } };
@@ -117,7 +134,9 @@ describe('AppModule', () => {
 
     it('production 환경에서 pino-pretty transport가 없다', () => {
       const useFactory = getUseFactory();
-      const mockConfig = { get: vi.fn().mockReturnValue('production') } as unknown as ConfigService;
+      const mockConfig = {
+        get: vi.fn((key: string) => (key === 'NODE_ENV' ? 'production' : undefined)),
+      } as unknown as ConfigService;
 
       const result = useFactory(mockConfig) as {
         pinoHttp: { transport?: { target: string } };
@@ -129,7 +148,7 @@ describe('AppModule', () => {
     it('development 환경에서 pino-pretty transport가 설정된다', () => {
       const useFactory = getUseFactory();
       const mockConfig = {
-        get: vi.fn().mockReturnValue('development'),
+        get: vi.fn((key: string) => (key === 'NODE_ENV' ? 'development' : undefined)),
       } as unknown as ConfigService;
 
       const result = useFactory(mockConfig) as {
@@ -143,7 +162,7 @@ describe('AppModule', () => {
     it('/metrics 경로 요청은 autoLogging에서 ignore된다', () => {
       const useFactory = getUseFactory();
       const mockConfig = {
-        get: vi.fn().mockReturnValue('development'),
+        get: vi.fn((key: string) => (key === 'NODE_ENV' ? 'development' : undefined)),
       } as unknown as ConfigService;
 
       const result = useFactory(mockConfig) as {
@@ -159,7 +178,7 @@ describe('AppModule', () => {
     it('/health, /health/liveness 경로 요청은 autoLogging에서 ignore된다(F-MONITORING-039 — compose healthcheck 반복 호출 로그 잡음 방지)', () => {
       const useFactory = getUseFactory();
       const mockConfig = {
-        get: vi.fn().mockReturnValue('development'),
+        get: vi.fn((key: string) => (key === 'NODE_ENV' ? 'development' : undefined)),
       } as unknown as ConfigService;
 
       const result = useFactory(mockConfig) as {
@@ -176,7 +195,7 @@ describe('AppModule', () => {
     it('/metrics, /health, /health/liveness 이외의 경로는 autoLogging에서 ignore되지 않는다', () => {
       const useFactory = getUseFactory();
       const mockConfig = {
-        get: vi.fn().mockReturnValue('development'),
+        get: vi.fn((key: string) => (key === 'NODE_ENV' ? 'development' : undefined)),
       } as unknown as ConfigService;
 
       const result = useFactory(mockConfig) as {
@@ -193,7 +212,7 @@ describe('AppModule', () => {
     it('ignore 판정은 정확 일치이며 접두사/접미사가 붙은 유사 경로는 ignore되지 않는다', () => {
       const useFactory = getUseFactory();
       const mockConfig = {
-        get: vi.fn().mockReturnValue('development'),
+        get: vi.fn((key: string) => (key === 'NODE_ENV' ? 'development' : undefined)),
       } as unknown as ConfigService;
 
       const result = useFactory(mockConfig) as {

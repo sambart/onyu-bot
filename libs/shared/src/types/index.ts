@@ -115,6 +115,7 @@ export type {
   ServerBuildProgressSummary,
   ServerBuildQuota,
   ServerBuildRedesignRequest,
+  ServerBuildRemodelBeforeValue,
   ServerBuildRemodelExcludeReason,
   ServerBuildRemodelOpKind,
   ServerBuildRemodelRiskKind,
@@ -239,6 +240,7 @@ export { AI_PERSONA_KEYS, DEFAULT_AI_PERSONA, isAiPersonaKey } from './ai-person
 export type {
   AccessTokenPayload,
   AuthTokenPair,
+  GuildViewerRoleCandidate,
   GuildViewerRolesResponse,
   SetGuildViewerRolesRequest,
 } from './auth';
@@ -372,6 +374,7 @@ export type {
   CouponRedeemTerms,
   CouponRevocationNotice,
   CouponTargetScope,
+  CreemCheckoutDisplay,
   CreemCheckoutIntentResponse,
   CreemEnvironment,
   CreemPricingConfigResponse,
@@ -384,6 +387,7 @@ export type {
   EntitlementSource,
   EntitlementStatus,
   GuildCheckoutIntentRequest,
+  GuildSubscriptionManageCapability,
   LookbackClampMeta,
   LookbackSurface,
   LookbackWindow,
@@ -392,6 +396,8 @@ export type {
   PaddleEventStatus,
   PaddleJournalEnvironment,
   PaddlePricingConfigResponse,
+  PaidGuildSubscriptionItem,
+  PaidGuildSubscriptionListResponse,
   PaymentProvider,
   PlanCycle,
   PlanPriceKey,
@@ -403,7 +409,9 @@ export type {
   PricingConfigResponse,
   PricingLaunchInfo,
   PricingPriceEntry,
+  SubscriptionManageActionResponse,
   SubscriptionManageLinkResponse,
+  SubscriptionManageOutcome,
   UserCheckoutIntentRequest,
 } from './subscription';
 export { PREMIUM_FEATURE_CATALOG } from './subscription';

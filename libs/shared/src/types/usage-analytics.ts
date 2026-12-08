@@ -44,7 +44,9 @@ export type ReferrerGroup = (typeof REFERRER_GROUPS)[number];
  * 랜딩 이벤트 유형 화이트리스트 (F-USAGE-018). 전부 varchar(20) 이내 소문자 snake_case.
  * 발화 주체: CTA 클릭 = 기존 · `showcase_reach` = ONYU-189 · `demo_interact`/`demo_complete` = 후속 A4(모의 시나리오)
  * · `demo_enter` = ONYU-190(랜딩 → `/demo` 진입 링크 클릭) · `demo_invite_click` = ONYU-190(`/demo` 안 초대 버튼 클릭)
- * · `demo_assist_chip` = ONYU-190(`/demo` 모의 어시스턴트 추천 칩 클릭).
+ * · `demo_assist_chip` = ONYU-190(`/demo` 모의 어시스턴트 추천 칩 클릭)
+ * · `hero_desc_{a|b}_view` / `hero_desc_{a|b}_invite` = ONYU-320(영어 히어로 설명문 변형 노출 · 변형별 초대 클릭 —
+ *   `cta_invite_click` 과 별개로 함께 발화. 스위치 off 면 발화하지 않는다).
  */
 export const LANDING_EVENT_TYPES = [
   'cta_invite_click',
@@ -55,6 +57,10 @@ export const LANDING_EVENT_TYPES = [
   'demo_enter',
   'demo_invite_click',
   'demo_assist_chip',
+  'hero_desc_a_view',
+  'hero_desc_b_view',
+  'hero_desc_a_invite',
+  'hero_desc_b_invite',
 ] as const;
 export type LandingEventType = (typeof LANDING_EVENT_TYPES)[number];
 

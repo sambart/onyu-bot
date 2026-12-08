@@ -29,12 +29,18 @@ function makeGuildMember(overrides: Record<string, unknown> = {}): GuildMember {
   } as unknown as GuildMember;
 }
 
+interface LoggerSpyTarget {
+  error: (...args: unknown[]) => void;
+  warn: (...args: unknown[]) => void;
+}
+
 /**
  * private `logger` 스파이용 접근자. `as any` 대신 최소 구조만 드러내 no-explicit-any 를 피한다
  * — Nest `Logger` 는 런타임 private 이 아니라 TS 가시성만 제한하므로 구조 단언으로 안전하다.
+ * 메서드 타입을 함수로 둬야 vitest 4 의 `spyOn` 이 `as never` 없이 메서드 키를 받는다.
  */
-function loggerOf(handler: BotGuildCreateHandler): { error: unknown; warn: unknown } {
-  return (handler as unknown as { logger: { error: unknown; warn: unknown } }).logger;
+function loggerOf(handler: BotGuildCreateHandler): LoggerSpyTarget {
+  return (handler as unknown as { logger: LoggerSpyTarget }).logger;
 }
 
 interface MakeGuildOptions {
@@ -118,12 +124,8 @@ describe('BotGuildCreateHandler', () => {
     );
     createHandler = new BotGuildCreateHandler(syncHandler);
 
-    loggerErrorSpy = vi
-      .spyOn(loggerOf(createHandler) as never, 'error')
-      .mockImplementation(() => undefined);
-    loggerWarnSpy = vi
-      .spyOn(loggerOf(createHandler) as never, 'warn')
-      .mockImplementation(() => undefined);
+    loggerErrorSpy = vi.spyOn(loggerOf(createHandler), 'error').mockImplementation(() => undefined);
+    loggerWarnSpy = vi.spyOn(loggerOf(createHandler), 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -161,9 +163,7 @@ describe('BotGuildCreateHandler', () => {
       apiClient as unknown as BotApiClientService,
     );
     createHandler = new BotGuildCreateHandler(syncHandler);
-    loggerWarnSpy = vi
-      .spyOn(loggerOf(createHandler) as never, 'warn')
-      .mockImplementation(() => undefined);
+    loggerWarnSpy = vi.spyOn(loggerOf(createHandler), 'warn').mockImplementation(() => undefined);
 
     await createHandler.handleGuildCreate(unreachableGuild);
 
@@ -200,12 +200,8 @@ describe('BotGuildCreateHandler', () => {
       apiClient as unknown as BotApiClientService,
     );
     createHandler = new BotGuildCreateHandler(syncHandler);
-    loggerWarnSpy = vi
-      .spyOn(loggerOf(createHandler) as never, 'warn')
-      .mockImplementation(() => undefined);
-    loggerErrorSpy = vi
-      .spyOn(loggerOf(createHandler) as never, 'error')
-      .mockImplementation(() => undefined);
+    loggerWarnSpy = vi.spyOn(loggerOf(createHandler), 'warn').mockImplementation(() => undefined);
+    loggerErrorSpy = vi.spyOn(loggerOf(createHandler), 'error').mockImplementation(() => undefined);
 
     await createHandler.handleGuildCreate(newGuild);
 

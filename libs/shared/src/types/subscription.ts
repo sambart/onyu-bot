@@ -257,7 +257,16 @@ export interface CheckoutConfigResponse {
    * `PADDLE_CLIENT_TOKEN` 과 무관하다. 롤아웃 구간의 구 API 응답 대비로 optional.
    */
   couponRedeem?: CheckoutPlanAvailability;
+  /**
+   * ONYU-323 Creem 결제창 형태(D1 (b) · N3). `provider: 'creem'` 응답에만 싣는다. 없거나 `redirect` 면 호스티드
+   * 결제 페이지로 이동(종전), `embed` 면 Onyu 페이지 위 모달 임베드로 열고 호스티드 폴백 링크(Apple Pay 경로)를 함께 보인다.
+   * 운영 env `CREEM_CHECKOUT_DISPLAY` 로 배포 없이 되돌릴 수 있다.
+   */
+  creemCheckoutDisplay?: CreemCheckoutDisplay;
 }
+
+/** Creem 결제창 형태 — 호스티드 페이지 이동(`redirect`, 기본) 또는 모달 임베드(`embed`). */
+export type CreemCheckoutDisplay = 'redirect' | 'embed';
 
 // ── U8-A 판매 표면 (추가형) ──
 
@@ -362,3 +371,33 @@ export interface CouponRedeemEntitlement {
 export type CouponRedeemResponse =
   | { outcome: 'preview'; terms: CouponRedeemTerms }
   | { outcome: 'redeemed' | 'already_redeemed_by_you'; entitlement: CouponRedeemEntitlement };
+
+/** 인앱 구독 관리 요청 결과 — `already` 는 Creem 호출 없이 이미 목표 상태였다는 뜻(멱등). */
+export type SubscriptionManageOutcome = 'requested' | 'already';
+
+export interface SubscriptionManageActionResponse {
+  outcome: SubscriptionManageOutcome;
+}
+
+/** 내가 결제한 서버 구독 1건 — 요청자 본인이 결제자인 유효한 Creem 길드 구독만. */
+export interface PaidGuildSubscriptionItem {
+  guildId: string;
+  /** guild_directory 이름 — 봇이 떠났거나 기록이 없으면 null(웹이 ID 로 대체 표시). */
+  guildName: string | null;
+  /** 'grace' = 결제 실패 유예 중(인앱 버튼 숨김 — N7). */
+  status: 'active' | 'grace';
+  /** ISO 8601 — 현재 결제 주기 끝(다음 결제일). */
+  endsAt: string;
+  graceUntil: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+export interface PaidGuildSubscriptionListResponse {
+  items: PaidGuildSubscriptionItem[];
+}
+
+/** 서버 구독 카드의 버튼 분기 — 요청자 본인에 대한 사실만 담는다(결제자가 누구인지는 싣지 않는다). */
+export interface GuildSubscriptionManageCapability {
+  isRequesterPayer: boolean;
+  isRequesterOwner: boolean;
+}

@@ -17,6 +17,7 @@ import type {
   ServerBuildRevertFailReason,
   ServerBuildRevertKeepReason,
   ServerBuildRiskKind,
+  ServerBuildTemplateId,
   ServerBuildWiringTarget,
 } from '../types/admin-assist-server-build';
 import type { Tier1Locale } from './locale';
@@ -139,14 +140,21 @@ export const ADMIN_ASSIST_BUILD_ADOPTION_SKEW_MS = 5_000;
 // ───────────── 서버 구조 설계 · 미리보기(ONYU-199, PR-2) ─────────────
 
 /**
- * 연산 원장 `opKind`(`varchar(24)`) 값 집합 — PR-2 는 "추가"만이다. 접근 프리셋은 별도 연산이 아니라 `create` 의
- * `params`(역할 대상 overwrite)로 컴파일된다. 소비자는 컴파일러 · 웹 트리뿐이며 저장소 검증은 PR-3 이 신설한다.
+ * 연산 원장 `opKind`(`varchar(24)`) 값 집합 — 추가(`create`) + 리모델링 4종(ONYU-318 PR-2/3 에서 개방). 접근 프리셋은
+ * 별도 연산이 아니라 `create` 의 `params`(역할 대상 overwrite)로 컴파일된다. **게이트 개방 지점** — 이 집합이 원장 INSERT ·
+ * 되돌리기 후보 쿼리의 화이트리스트이며, 리모델링 연산의 승인(E16)은 리모델링 스위치 ∧ 적용 스위치가 둘 다 켜져야 통과한다.
  */
-export const ADMIN_ASSIST_BUILD_OP_KINDS = ['create'] as const;
+export const ADMIN_ASSIST_BUILD_OP_KINDS = [
+  'create',
+  'rename',
+  'move',
+  'set_access',
+  'archive',
+] as const;
 
 /**
  * plan(저장 `plan.ops` · 미리보기 항목) 연산 어휘(ONYU-272 R16) — 영속 원장 허용값(`ADMIN_ASSIST_BUILD_OP_KINDS`)과
- * 분리한다. 리모델링 연산은 적용(PR-6)이 열리기 전까지 원장에 들어가지 않는다.
+ * 분리한다. 리모델링 연산은 ONYU-318 PR-2/3 부터 원장에도 들어간다(`ADMIN_ASSIST_BUILD_OP_KINDS` 가 4종을 포함).
  */
 export const ADMIN_ASSIST_BUILD_PLAN_OP_KINDS = [
   'create',
@@ -178,8 +186,12 @@ export const SERVER_BUILD_SERVER_TYPES = ['GAME', 'COMMUNITY', 'STUDY', 'MANUAL'
 /** 청사진 · 미리보기 이름 작성 언어 — 이 밖의 로케일은 `en`. */
 export const SERVER_BUILD_LOCALES = TIER1_LOCALES;
 
-/** 등록된 템플릿 id(DTO `@IsIn` · 카운터 화이트리스트 · 웹 목록의 단일 소스). A14 가 유형 템플릿 id 를 추가한다. */
-export const ADMIN_ASSIST_BUILD_TEMPLATE_IDS = ['skeleton-minimal'] as const;
+/** 등록된 템플릿 id(DTO `@IsIn` · 카운터 화이트리스트 · 웹 목록의 단일 소스). 유형 템플릿 1차 2종은 ONYU-319(A14 — 유형 분포 실측 M-43 판정). */
+export const ADMIN_ASSIST_BUILD_TEMPLATE_IDS = [
+  'skeleton-minimal',
+  'social-hangout',
+  'small-voice',
+] as const satisfies readonly ServerBuildTemplateId[];
 
 /** 템플릿 없이 자유 설명만으로 만든 설계의 집계 키(`admin_assist_build_template_daily.templateKey`). */
 export const ADMIN_ASSIST_BUILD_TEMPLATE_KEY_FREE = 'free';
@@ -329,7 +341,7 @@ export const ADMIN_ASSIST_BUILD_PROGRESS_STATUSES = [
   'reverted',
 ] as const satisfies readonly ServerBuildProgressStatus[];
 
-/** 원장 `reasonCode` 실행 사유 11값 — 제외 사유 어휘는 `ADMIN_ASSIST_BUILD_EXCLUSION_REASONS` 를 그대로 재사용한다. */
+/** 원장 `reasonCode` 실행 사유 13값 — 제외 사유 어휘는 `ADMIN_ASSIST_BUILD_EXCLUSION_REASONS` 를 그대로 재사용한다. */
 export const ADMIN_ASSIST_BUILD_OP_RUN_REASONS = [
   'forbidden',
   'limit_or_invalid',
@@ -342,6 +354,8 @@ export const ADMIN_ASSIST_BUILD_OP_RUN_REASONS = [
   'stopped_during_apply',
   'adoption_ambiguous',
   'base_changed',
+  'guard_indeterminate',
+  'partial_applied',
 ] as const satisfies readonly ServerBuildOpRunReason[];
 
 /** 헤더 `failureCode` 8값 — 정상 종결은 NULL. */
@@ -376,7 +390,7 @@ export const ADMIN_ASSIST_BUILD_NOTICE_CODES = [
 
 // ───────────── 서버 구조 되돌리기(ONYU-214, G2-5 PR-4) ─────────────
 
-/** 되돌리기 남김 사유 12값 — 판정표 순서(위에서 아래, 첫 매치). 원장 `revertReasonCode` 화이트리스트. */
+/** 되돌리기 남김 사유 14값 — 판정표 순서(위에서 아래, 첫 매치). 원장 `revertReasonCode` 화이트리스트. */
 export const ADMIN_ASSIST_BUILD_REVERT_KEEP_REASONS = [
   'actor_forbidden',
   'onyu_referenced',
@@ -390,6 +404,8 @@ export const ADMIN_ASSIST_BUILD_REVERT_KEEP_REASONS = [
   'role_has_members',
   'dependency_kept',
   'state_unknown',
+  'target_gone',
+  'lockout_prevented',
 ] as const satisfies readonly ServerBuildRevertKeepReason[];
 
 /** 되돌리기 실패 사유 2값 — Discord 삭제 호출 거절(권한 부족 · 요청 거부)의 분류. */

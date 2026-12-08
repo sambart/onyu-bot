@@ -303,8 +303,6 @@ export const MESSAGE_CODE = {
   ERR_SERVER_BUILD_STRUCTURE_CHANGED: 'ERR_SERVER_BUILD_STRUCTURE_CHANGED',
   /** 리모델링 연산 계획인데 리모델링 스위치가 꺼짐(422). E14. params 없음 */
   ERR_SERVER_BUILD_REMODEL_DISABLED: 'ERR_SERVER_BUILD_REMODEL_DISABLED',
-  /** 추가 외 연산이 든 계획의 승인은 아직 열리지 않음(422). E16. params 없음 */
-  ERR_SERVER_BUILD_REMODEL_APPLY_NOT_AVAILABLE: 'ERR_SERVER_BUILD_REMODEL_APPLY_NOT_AVAILABLE',
 
   // ── report-intake 신고·권리침해 웹 접수 (공개 3종은 전역 네임스페이스 충돌 회피용 REPORT_INTAKE_ 접두) ──
   /** 폼 토큰 누락·위조·형식 오류·만료(400). params 없음 */
@@ -354,6 +352,21 @@ export const MESSAGE_CODE = {
   CHECKOUT_ALREADY_SUBSCRIBED: 'CHECKOUT_ALREADY_SUBSCRIBED',
   /** Checkout intent 발급 사용자당 상한(10회/10분) 초과(429). params: { retryAfterSeconds } — 전역 throttle 429 는 code 가 없다 */
   CHECKOUT_RATE_LIMITED: 'CHECKOUT_RATE_LIMITED',
+  // ── subscription 인앱 구독 관리 (docs/plans/inapp-subscription-cancel.md §2.3, ONYU-322) ──
+  /** 해지·재개 대상 구독 없음 — 결제자가 아니어도 같은 코드(존재 은닉)(404). params 없음 */
+  SUBSCRIPTION_MANAGE_NOT_FOUND: 'SUBSCRIPTION_MANAGE_NOT_FOUND',
+  /** 결제 실패 유예(past_due·unpaid) 중이라 인앱 해지·재개 불가 — 결제 수단 갱신이 먼저(409). params 없음 */
+  SUBSCRIPTION_MANAGE_PAST_DUE: 'SUBSCRIPTION_MANAGE_PAST_DUE',
+  /** 결제사 상태상 해지 예약을 걸 수 없음(409). params 없음 */
+  SUBSCRIPTION_MANAGE_NOT_CANCELLABLE: 'SUBSCRIPTION_MANAGE_NOT_CANCELLABLE',
+  /** 결제사 상태상 재개할 수 없음 — 이미 종료된 구독 등(409). params 없음 */
+  SUBSCRIPTION_MANAGE_NOT_RESUMABLE: 'SUBSCRIPTION_MANAGE_NOT_RESUMABLE',
+  /** 구독 관리 요청 사용자당 상한(10회/10분) 초과(429). params: { retryAfterSeconds } */
+  SUBSCRIPTION_MANAGE_RATE_LIMITED: 'SUBSCRIPTION_MANAGE_RATE_LIMITED',
+  /** 서버 소유자 해지 예약 요청자가 길드 소유자가 아님(403). params 없음 */
+  SUBSCRIPTION_MANAGE_NOT_OWNER: 'SUBSCRIPTION_MANAGE_NOT_OWNER',
+  /** 결제사 API 호출 실패(502). params 없음 */
+  SUBSCRIPTION_MANAGE_PROVIDER_FAILED: 'SUBSCRIPTION_MANAGE_PROVIDER_FAILED',
   // ── 비활동 회원 조치 대상 검증 (감사 2026-10-27 A4·H2, 결정 D1 (a), F-INACTIVE-010) ──
   /** 요청 대상 전원이 현재 비활동 분류 결과 집합 밖(400). params 없음 */
   INACTIVE_ACTION_NO_INACTIVE_TARGET: 'INACTIVE_ACTION_NO_INACTIVE_TARGET',
@@ -365,6 +378,8 @@ export const MESSAGE_CODE = {
   INACTIVE_ACTION_BOT_HIERARCHY_DENIED: 'INACTIVE_ACTION_BOT_HIERARCHY_DENIED',
   /** 강제퇴장 대상 전원이 이미 서버를 떠남(400, F-INACTIVE-018). params 없음 */
   INACTIVE_ACTION_TARGETS_LEFT_GUILD: 'INACTIVE_ACTION_TARGETS_LEFT_GUILD',
+  /** 같은 길드에서 수동 조치 또는 되돌리기가 진행 중이라 거부(400, F-INACTIVE-019 · ONYU-314). params 없음 */
+  INACTIVE_ACTION_IN_PROGRESS: 'INACTIVE_ACTION_IN_PROGRESS',
   // ── 관리자 결제 관리 (U9b — docs/plans/u9b-admin-billing.md §4-B) ──
   /** 회수 대상 원장 행이 없음(404). params 없음 */
   ADMIN_ENTITLEMENT_NOT_FOUND: 'ADMIN_ENTITLEMENT_NOT_FOUND',

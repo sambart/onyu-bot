@@ -8,6 +8,7 @@ import type {
 import { ADMIN_ASSIST_RECOMMEND_TIMEOUT_MS, MESSAGE_CODE } from '@onyu/shared';
 import type { AxiosRequestConfig } from 'axios';
 import { isAxiosError } from 'axios';
+import { randomUUID } from 'crypto';
 import { firstValueFrom } from 'rxjs';
 
 import { isNotFoundApiError } from './api-error';
@@ -128,6 +129,8 @@ const HTTP_STATUS_TOO_MANY_REQUESTS = 429;
 
 /** 듀오 상대 표시 거부 400 판별용 HTTP 상태 코드 */
 const HTTP_STATUS_BAD_REQUEST = 400;
+/** API `common/logging/request-log.ts` 의 `REQUEST_ID_HEADER` 와 같은 이름 — 바꾸면 두 곳을 함께 바꾼다. */
+const REQUEST_ID_HEADER = 'x-request-id';
 
 /**
  * 듀오 케미 API 가 상대의 표시 거부(F-COPRESENCE-035)로 거절한 400 인지 판별한다.
@@ -677,47 +680,66 @@ export class BotApiClientService {
 
   // ── Internal ──
 
-  private logReqFailure(method: string, path: string, err: unknown): void {
-    const { level, payload } = buildBotApiFailureReport(method, path, err);
+  private logReqFailure(method: string, path: string, err: unknown, requestId: string): void {
+    const { level, payload } = buildBotApiFailureReport(method, path, err, requestId);
     this.logger[level](payload);
   }
 
+  /**
+   * 요청마다 UUID 를 `x-request-id` 로 보낸다 — API 가 이 값을 접근 로그의 `req.id` 로 쓰므로
+   * 봇 실패 로그의 `requestId` 로 API 처리 로그를 찾을 수 있다 (감사 F5 · N2).
+   */
+  private withRequestId(config?: AxiosRequestConfig): {
+    requestId: string;
+    config: AxiosRequestConfig;
+  } {
+    const requestId = randomUUID();
+    return {
+      requestId,
+      config: { ...config, headers: { ...config?.headers, [REQUEST_ID_HEADER]: requestId } },
+    };
+  }
+
   private async post<T>(path: string, body: unknown, config?: AxiosRequestConfig): Promise<T> {
+    const traced = this.withRequestId(config);
     try {
-      const response = await firstValueFrom(this.http.post<T>(path, body, config));
+      const response = await firstValueFrom(this.http.post<T>(path, body, traced.config));
       return response.data;
     } catch (err) {
-      this.logReqFailure('POST', path, err);
+      this.logReqFailure('POST', path, err, traced.requestId);
       throw err;
     }
   }
 
   private async get<T>(path: string, config?: AxiosRequestConfig): Promise<T> {
+    const traced = this.withRequestId(config);
     try {
-      const response = await firstValueFrom(this.http.get<T>(path, config));
+      const response = await firstValueFrom(this.http.get<T>(path, traced.config));
       return response.data;
     } catch (err) {
-      this.logReqFailure('GET', path, err);
+      this.logReqFailure('GET', path, err, traced.requestId);
       throw err;
     }
   }
 
   private async delete<T>(path: string): Promise<T> {
+    const traced = this.withRequestId();
     try {
-      const response = await firstValueFrom(this.http.delete<T>(path));
+      const response = await firstValueFrom(this.http.delete<T>(path, traced.config));
       return response.data;
     } catch (err) {
-      this.logReqFailure('DELETE', path, err);
+      this.logReqFailure('DELETE', path, err, traced.requestId);
       throw err;
     }
   }
 
   private async put<T>(path: string, body: unknown, config?: AxiosRequestConfig): Promise<T> {
+    const traced = this.withRequestId(config);
     try {
-      const response = await firstValueFrom(this.http.put<T>(path, body, config));
+      const response = await firstValueFrom(this.http.put<T>(path, body, traced.config));
       return response.data;
     } catch (err) {
-      this.logReqFailure('PUT', path, err);
+      this.logReqFailure('PUT', path, err, traced.requestId);
       throw err;
     }
   }

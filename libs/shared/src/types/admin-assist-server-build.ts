@@ -90,7 +90,7 @@ export type ServerBuildMode = AdminAssistBuildMode;
 export type ServerBuildServerType = 'GAME' | 'COMMUNITY' | 'STUDY' | 'MANUAL';
 export type ServerBuildLocale = Tier1Locale;
 /** A14 가 유형 템플릿 id 를 값으로 추가한다. */
-export type ServerBuildTemplateId = 'skeleton-minimal';
+export type ServerBuildTemplateId = 'skeleton-minimal' | 'social-hangout' | 'small-voice';
 /** `template` = LLM 0콜(템플릿 선택 · 서킷 open 폴백). */
 export type ServerBuildDesignSource = 'llm' | 'template';
 export type ServerBuildRolePreset =
@@ -418,7 +418,7 @@ export interface ServerBuildPlanEditRequest {
 /** E17 · E16 멱등 200 · E19 응답의 빌드 상태 — `previewed` · `reverting` · `reverted` 는 이 유니온 밖이다. */
 export type ServerBuildApplyStatus = 'applying' | 'paused' | 'applied' | 'partial' | 'failed';
 
-/** 원장 `reasonCode` 중 적용 러너가 쓰는 실행 사유 11값. */
+/** 원장 `reasonCode` 중 적용 러너가 쓰는 실행 사유 13값. */
 export type ServerBuildOpRunReason =
   | 'forbidden'
   | 'limit_or_invalid'
@@ -430,9 +430,13 @@ export type ServerBuildOpRunReason =
   | 'stopped_by_user'
   | 'stopped_during_apply'
   | 'adoption_ambiguous'
-  | 'base_changed';
+  | 'base_changed'
+  /** 리모델링 러너 사전 판정 불가(fail-closed) — 잠금 사유는 제외 사유 어휘(`bot_self_lockout` · `requester_lockout`)를 재사용한다 */
+  | 'guard_indeterminate'
+  /** 다중 쓰기 연산 중간 실패 뒤 보상 복원까지 실패 — 직접 확인 필요 */
+  | 'partial_applied';
 
-/** 원장 `reasonCode`(`varchar(40)`) — 실행 사유 11값 + 제외 사유 어휘(재판정 · 비교 사유 재사용). */
+/** 원장 `reasonCode`(`varchar(40)`) — 실행 사유 13값 + 제외 사유 어휘(재판정 · 비교 사유 재사용). */
 export type ServerBuildOpReasonCode = ServerBuildOpRunReason | ServerBuildExcludeReason;
 
 /** 헤더 `failureCode`(`varchar(40)`) 8값 — 정상 종결은 NULL. `system_closed` = 보관 배치의 시스템 종결(ONYU-214). */
@@ -447,7 +451,7 @@ export type ServerBuildFailureCode =
   | 'system_closed';
 
 /**
- * 되돌리기 남김(`revertStatus='kept'`) 사유 12값 — 판정표 순서(F-ADMIN-ASSIST-167), 2행은 보호 사유별 4값(ONYU-285). 원장 `revertReasonCode`
+ * 되돌리기 남김(`revertStatus='kept'`) 사유 14값 — 판정표 순서(F-ADMIN-ASSIST-167), 2행은 보호 사유별 4값(ONYU-285). 원장 `revertReasonCode`
  * (`varchar(40)`)에 저장하며 값 목록 CHECK 는 없고(관계 CHECK 만) 저장소 화이트리스트가 집행한다.
  */
 export type ServerBuildRevertKeepReason =
@@ -462,7 +466,11 @@ export type ServerBuildRevertKeepReason =
   | 'category_has_children'
   | 'role_has_members'
   | 'dependency_kept'
-  | 'state_unknown';
+  | 'state_unknown'
+  /** 리모델링 연산 복원 대상(채널)이 이미 없다 — 생성 취소의 `already_gone`(성공)과 의미가 달라 분리 */
+  | 'target_gone'
+  /** 복원하면 봇 · 요청자가 잠겨 복원하지 않고 남김 */
+  | 'lockout_prevented';
 
 /** 되돌리기 실패(`revertStatus='failed'`) 사유 2값 — Discord 삭제 호출의 거절 분류. */
 export type ServerBuildRevertFailReason = 'forbidden' | 'limit_or_invalid';
@@ -513,12 +521,32 @@ export interface ServerBuildProgressOp {
   /** 미리보기 itemId 와 같은 키 */
   itemId: string;
   targetKind: ServerBuildItemKind;
+  /** 연산 종류 — 없으면(구행 · 구버전 응답) `create` 로 읽는다. 값 목록 정본은 `ADMIN_ASSIST_BUILD_PLAN_OP_KINDS`(추가형 필드, ONYU-318) */
+  opKind?: ServerBuildPlanOpKind;
   name: string;
   status: AdminAssistBuildOpStatus;
   reasonCode: ServerBuildOpReasonCode | null;
   /** 되돌리기 처리 결과 — 처리 전 · 후보 아님은 null */
   revertStatus: AdminAssistBuildOpRevertStatus | null;
   revertReasonCode: ServerBuildRevertReasonCode | null;
+}
+
+/**
+ * 리모델링 연산(`rename` · `move` · `set_access` · `archive`)이 **쓰기 전에** 원장 `beforeValue` 에 남기는 전 상태(ONYU-318).
+ * 연산 종류별로 일부 필드만 채운다 — `rename`: `name` · `move`: `parentId` · `prevSiblingId` · `index` · `roleOverwrites` ·
+ * `set_access`: `cells`(델타 키만) · `archive`: 앞 둘 + `cells`. 멤버 대상 overwrite 는 저장하지 않는다(역할 대상만).
+ */
+export interface ServerBuildRemodelBeforeValue {
+  name?: string;
+  parentId?: string | null;
+  /** 같은 부모 안에서 바로 앞 형제(없으면 null = 맨 앞) */
+  prevSiblingId?: string | null;
+  /** 같은 부모 안 0-based 순번 */
+  index?: number;
+  /** 역할 id → 3비트 셀(델타 키만) */
+  cells?: Record<string, ServerBuildAccessCell>;
+  /** 이동 전 역할 대상 overwrite(type 0 · 10진 문자열 비트) — H-R1 비교 · 재적용용 */
+  roleOverwrites?: { id: string; type: 0; allow: string; deny: string }[];
 }
 
 /** E15 의 요약 부분과 E17 이 공유하는 필드(`buildId` · `status` · `ops` 제외). */
@@ -649,6 +677,8 @@ export interface ServerBuildHistoryResponse {
 export interface ServerBuildObjectItem {
   seq: number;
   targetKind: ServerBuildItemKind;
+  /** 연산 종류 — 없으면(구행 · 구버전 응답) `create` 로 읽는다(추가형 필드, ONYU-318) */
+  opKind?: ServerBuildPlanOpKind;
   /** 원장 params 의 표시 이름 = 생성 시점 이름 */
   name: string;
   applyStatus: AdminAssistBuildOpStatus;

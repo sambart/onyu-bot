@@ -185,7 +185,8 @@ describe('BotChannelStateHandler — 실제 BotApiClientService 경로(TC-WEBA-2
     expect(post).toHaveBeenCalledWith(
       '/bot-api/settings-auto-action/channel-deleted',
       { guildId: 'guild-1', channelId: 'ch-9' },
-      undefined,
+      // SDK 가 요청마다 상관 ID 헤더를 붙인다 (ONYU-316)
+      { headers: { 'x-request-id': expect.any(String) } },
     );
     vi.restoreAllMocks();
   });
