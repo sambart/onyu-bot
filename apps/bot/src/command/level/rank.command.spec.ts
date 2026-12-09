@@ -363,6 +363,15 @@ describe('RankCommand', () => {
       expect(options).not.toHaveProperty('viewOption');
     });
 
+    it('R-N1b(ONYU-358): 본인 경로 호출 인자에 days 키가 존재하지 않는다(기간 옵션 없음 — 15일 카드 · /미 와 캐시 키 공유)', async () => {
+      const interaction = makeInteraction();
+
+      await command.onRank(interaction, new RankCommandDto());
+
+      const options = apiClient.getMeProfile.mock.calls[0][0] as Record<string, unknown>;
+      expect(options).not.toHaveProperty('days');
+    });
+
     it("R-N2: 본인 경로 호출 인자에 mentType:'analysis'가 포함된다", async () => {
       const interaction = makeInteraction();
 

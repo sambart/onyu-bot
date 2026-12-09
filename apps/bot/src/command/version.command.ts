@@ -24,6 +24,8 @@ function resolveBotVersion(): string {
     ko: '봇의 버전 정보를 표시합니다.',
     'pt-BR': 'Mostra a versão do bot',
     ja: 'ボットのバージョン情報を表示',
+    'es-ES': 'Muestra la versión del bot',
+    'es-419': 'Muestra la versión del bot',
   },
 })
 export class VersionCommand {

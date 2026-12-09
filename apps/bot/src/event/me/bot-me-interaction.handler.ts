@@ -30,6 +30,7 @@ const CHANNEL_ROW_INDEX_START = 1;
 const DURATION_TEXT = defineLocaleTable<{ withHours: string; minutesOnly: string }>({
   ko: { withHours: '{hours}시간 {minutes}분', minutesOnly: '{minutes}분' },
   en: { withHours: '{hours}h {minutes}m', minutesOnly: '{minutes}m' },
+  es: { withHours: '{hours}h {minutes}m', minutesOnly: '{minutes}m' },
   ja: { withHours: '{hours}時間{minutes}分', minutesOnly: '{minutes}分' },
   pt: { withHours: '{hours}h {minutes}min', minutesOnly: '{minutes}min' },
 });

@@ -3,6 +3,7 @@
  * `bot-me-interaction.handler.spec.ts` 패턴(BotI18nService 실 로드 + 목 인터랙션) 준용.
  * `apps/bot/src/command/`에 spec 파일이 없어(실측) 본 파일이 최초 신규 파일이다.
  */
+import { Logger } from '@nestjs/common';
 import type { BotApiClientService, MeProfileResponse } from '@onyu/bot-api-client';
 import type { ChatInputCommandInteraction, GuildMember } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -10,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 import { BotI18nService } from '../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../common/application/locale-resolver.service';
 import { MeCommand } from './me.command';
-import { MeCommandDto, MeViewOption } from './me.dto';
+import { MeCardPeriodOption, MeCommandDto, MeViewOption } from './me.dto';
 
 const GUILD_ID = 'guild-1';
 const USER_ID = 'user-1';
@@ -28,6 +29,7 @@ function makeInteraction(overrides: Record<string, unknown> = {}): ChatInputComm
     }),
     editReply: vi.fn().mockResolvedValue(undefined),
     reply: vi.fn().mockResolvedValue(undefined),
+    followUp: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   } as unknown as ChatInputCommandInteraction;
 }
@@ -155,6 +157,208 @@ describe('MeCommand', () => {
       expect(apiClient.getMeProfile).toHaveBeenCalledWith(
         expect.objectContaining({ viewOption: 'voice', mentType: 'analysis' }),
       );
+    });
+  });
+
+  // ──────────────────────────────────────────────────────
+  // /미 기간 옵션 — ONYU-358 (F-VOICE-163)
+  // ──────────────────────────────────────────────────────
+  describe('기간 옵션(ONYU-358)', () => {
+    const LOCKED_NOTICE_30 =
+      '90일 · 1년 보기는 Onyu Auri 에서 쓸 수 있어요. 지금은 최근 30일을 보여 드려요.';
+
+    function dtoWithPeriod(period: MeCardPeriodOption): MeCommandDto {
+      const dto = new MeCommandDto();
+      dto.period = period;
+      return dto;
+    }
+
+    describe('요청 days 배선(R2)', () => {
+      it('옵션 없으면 days 키 자체를 싣지 않는다(API 기본 15 — 무료 카드 · 캐시 키 불변)', async () => {
+        await command.onMe(makeInteraction(), new MeCommandDto());
+
+        const options = apiClient.getMeProfile.mock.calls[0][0] as Record<string, unknown>;
+        expect(options).not.toHaveProperty('days');
+      });
+
+      it.each([
+        [MeCardPeriodOption.Days15, 15],
+        [MeCardPeriodOption.Days30, 30],
+        [MeCardPeriodOption.Days90, 90],
+        [MeCardPeriodOption.Year1, 365],
+      ])('기간 %s → getMeProfile days:%i', async (period, expectedDays) => {
+        apiClient.getMeProfile.mockResolvedValue(profileResponse({ days: expectedDays }));
+
+        await command.onMe(makeInteraction(), dtoWithPeriod(period));
+
+        expect(apiClient.getMeProfile).toHaveBeenCalledWith(
+          expect.objectContaining({ days: expectedDays }),
+        );
+      });
+
+      it('기간을 지정해도 다른 인자(guildId · userId · locale · mentType)는 그대로다', async () => {
+        await command.onMe(makeInteraction(), dtoWithPeriod(MeCardPeriodOption.Days30));
+
+        expect(apiClient.getMeProfile).toHaveBeenCalledWith(
+          expect.objectContaining({
+            guildId: GUILD_ID,
+            userId: USER_ID,
+            locale: 'ko',
+            mentType: 'analysis',
+          }),
+        );
+      });
+
+      it('view=voice(레이아웃 B)여도 봇은 요청 days 를 그대로 싣는다 — 15일 고정은 API 소관(봇은 판정하지 않는다)', async () => {
+        apiClient.getMeProfile.mockResolvedValue(profileResponse({ days: 15 }));
+        const dto = dtoWithPeriod(MeCardPeriodOption.Year1);
+        dto.view = MeViewOption.Voice;
+
+        await command.onMe(makeInteraction(), dto);
+
+        expect(apiClient.getMeProfile).toHaveBeenCalledWith(
+          expect.objectContaining({ viewOption: 'voice', days: 365 }),
+        );
+      });
+
+      it('recap · badges 뷰는 기간 옵션과 무관하게 profile 경로(getMeProfile)를 타지 않는다', async () => {
+        const recap = dtoWithPeriod(MeCardPeriodOption.Days90);
+        recap.view = MeViewOption.Recap;
+        const badges = dtoWithPeriod(MeCardPeriodOption.Days90);
+        badges.view = MeViewOption.Badges;
+        apiClient.getRecapCard.mockResolvedValue({ ok: true, status: 'not-started' });
+
+        await command.onMe(makeInteraction(), recap);
+        await command.onMe(makeInteraction(), badges);
+
+        expect(apiClient.getMeProfile).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('잠긴 기간 안내(R10) — 본인에게만 보이는 followUp 1회', () => {
+      it.each([
+        [MeCardPeriodOption.Days90, 'period=90d'],
+        [MeCardPeriodOption.Year1, 'period=1y'],
+      ])(
+        '%s(%s) 요청인데 응답 days 가 30 이면 ephemeral followUp 1회 · 적용 일수 30 치환',
+        async (period) => {
+          apiClient.getMeProfile.mockResolvedValue(profileResponse({ days: 30 }));
+          const interaction = makeInteraction();
+
+          await command.onMe(interaction, dtoWithPeriod(period));
+
+          expect(interaction.followUp).toHaveBeenCalledTimes(1);
+          expect(interaction.followUp).toHaveBeenCalledWith({
+            content: LOCKED_NOTICE_30,
+            ephemeral: true,
+          });
+        },
+      );
+
+      it('안내는 카드 응답(editReply) 뒤에 보낸다', async () => {
+        apiClient.getMeProfile.mockResolvedValue(profileResponse({ days: 30 }));
+        const interaction = makeInteraction();
+
+        await command.onMe(interaction, dtoWithPeriod(MeCardPeriodOption.Days90));
+
+        const editOrder = (interaction.editReply as Mock).mock.invocationCallOrder[0];
+        const followOrder = (interaction.followUp as Mock).mock.invocationCallOrder[0];
+        expect(editOrder).toBeLessThan(followOrder);
+      });
+
+      it('안내 문구에는 링크(URL)가 없고 미치환 플레이스홀더도 없다', async () => {
+        apiClient.getMeProfile.mockResolvedValue(profileResponse({ days: 30 }));
+        const interaction = makeInteraction();
+
+        await command.onMe(interaction, dtoWithPeriod(MeCardPeriodOption.Year1));
+
+        const payload = (interaction.followUp as Mock).mock.calls[0][0] as { content: string };
+        expect(payload.content).not.toMatch(/https?:\/\//);
+        expect(payload.content).not.toMatch(/\{\w+\}/);
+      });
+
+      it('해금(응답 days 가 요청과 같은 90 · 365)이면 안내하지 않는다', async () => {
+        const interaction90 = makeInteraction();
+        apiClient.getMeProfile.mockResolvedValueOnce(profileResponse({ days: 90 }));
+        await command.onMe(interaction90, dtoWithPeriod(MeCardPeriodOption.Days90));
+
+        const interaction365 = makeInteraction();
+        apiClient.getMeProfile.mockResolvedValueOnce(profileResponse({ days: 365 }));
+        await command.onMe(interaction365, dtoWithPeriod(MeCardPeriodOption.Year1));
+
+        expect(interaction90.followUp).not.toHaveBeenCalled();
+        expect(interaction365.followUp).not.toHaveBeenCalled();
+      });
+
+      it.each([MeCardPeriodOption.Days15, MeCardPeriodOption.Days30])(
+        '무료 범위 기간 %s 은 안내하지 않는다',
+        async (period) => {
+          apiClient.getMeProfile.mockResolvedValue(
+            profileResponse({ days: period === MeCardPeriodOption.Days15 ? 15 : 30 }),
+          );
+          const interaction = makeInteraction();
+
+          await command.onMe(interaction, dtoWithPeriod(period));
+
+          expect(interaction.followUp).not.toHaveBeenCalled();
+        },
+      );
+
+      it('옵션을 지정하지 않으면 응답 days 가 30 이어도 안내하지 않는다', async () => {
+        apiClient.getMeProfile.mockResolvedValue(profileResponse({ days: 30 }));
+        const interaction = makeInteraction();
+
+        await command.onMe(interaction, new MeCommandDto());
+
+        expect(interaction.followUp).not.toHaveBeenCalled();
+      });
+
+      it.each([MeCardPeriodOption.Days90, MeCardPeriodOption.Year1])(
+        '응답 days 가 15(레이아웃 B · 기간을 모르는 구 API)면 %s 요청이어도 안내하지 않는다',
+        async (period) => {
+          apiClient.getMeProfile.mockResolvedValue(profileResponse({ days: 15 }));
+          const interaction = makeInteraction();
+
+          await command.onMe(interaction, dtoWithPeriod(period));
+
+          expect(interaction.followUp).not.toHaveBeenCalled();
+        },
+      );
+
+      it('followUp 이 실패해도 카드는 이미 성공했으므로 오류 안내를 덧붙이지 않고 warn 로그만 남긴다', async () => {
+        const warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+        const errorSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+        apiClient.getMeProfile.mockResolvedValue(profileResponse({ days: 30 }));
+        const interaction = makeInteraction({
+          followUp: vi.fn().mockRejectedValue(new Error('Unknown interaction')),
+        });
+
+        await expect(
+          command.onMe(interaction, dtoWithPeriod(MeCardPeriodOption.Days90)),
+        ).resolves.toBeUndefined();
+
+        // 카드 editReply 1회뿐 — 오류 안내(meError)로 덮지 않는다
+        expect(interaction.editReply).toHaveBeenCalledTimes(1);
+        expect(interaction.editReply).not.toHaveBeenCalledWith({
+          content: '프로필 조회 중 오류가 발생했습니다.',
+        });
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+        expect(errorSpy).not.toHaveBeenCalled();
+        warnSpy.mockRestore();
+        errorSpy.mockRestore();
+      });
+
+      it('카드 조회(API)가 실패하면 followUp 안내 없이 일반 오류 안내만 한다', async () => {
+        apiClient.getMeProfile.mockRejectedValue(new Error('network down'));
+        const interaction = makeInteraction();
+
+        await command.onMe(interaction, dtoWithPeriod(MeCardPeriodOption.Year1));
+
+        expect(interaction.followUp).not.toHaveBeenCalled();
+        expect(interaction.editReply).toHaveBeenCalledWith({
+          content: '프로필 조회 중 오류가 발생했습니다.',
+        });
+      });
     });
   });
 

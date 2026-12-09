@@ -17,6 +17,8 @@ export class AdminAssistCommandDto {
       ko: '무엇을 설정하거나 알고 싶으신가요?',
       'pt-BR': 'O que você quer saber ou configurar?',
       ja: '設定したいことや知りたいことを入力',
+      'es-ES': '¿Qué quieres saber o configurar?',
+      'es-419': '¿Qué quieres saber o configurar?',
     },
     required: true,
     type: ParamType.STRING,

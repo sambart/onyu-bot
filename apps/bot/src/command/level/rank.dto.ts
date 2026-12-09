@@ -15,6 +15,8 @@ export class RankCommandDto {
       ko: '이 멤버의 레벨 랭크 카드를 확인합니다(기본값: 본인)',
       'pt-BR': 'Veja o cartão de nível deste membro (padrão: você)',
       ja: 'このメンバーのレベルランクカードを確認（デフォルト：自分）',
+      'es-ES': 'Consulta la tarjeta de nivel de este miembro (predeterminado: tú)',
+      'es-419': 'Consulta la tarjeta de nivel de este miembro (predeterminado: tú)',
     },
     required: false,
     type: ParamType.USER,

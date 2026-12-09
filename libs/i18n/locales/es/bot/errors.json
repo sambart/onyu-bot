@@ -1,0 +1,8 @@
+{
+  "guildOnly": "Este comando solo se puede usar en un servidor.",
+  "manageGuildOnly": "Este comando solo está disponible para administradores del servidor.",
+  "invalidRequest": "Solicitud no válida.",
+  "genericError": "Ocurrió un error. Por favor, inténtalo de nuevo en un momento.",
+  "unknownError": "Error desconocido",
+  "nicknamePermission": "No tengo permiso para cambiar apodos. Por favor, revisa el rol del bot."
+}

@@ -187,9 +187,12 @@ export class BotNewbieMemberAddHandler {
   private async sendWelcomeMessage(member: GuildMember, config: NewbieConfigDto): Promise<void> {
     if (!config.welcomeChannelId) return;
     try {
-      // 채널 fetch 실패(삭제·권한 없음)는 null 로 흡수 — 아래 `!channel?.isTextBased()` 분기가 환영 생략으로 처리한다
+      // 채널 fetch 실패(삭제·권한 없음)는 null 로 흡수 — 아래 분기가 실패로 계상한다(ONYU-359: 연속 권한 실패 알림 입력)
       const channel = await this.discord.channels.fetch(config.welcomeChannelId).catch(() => null);
-      if (!channel?.isTextBased()) return;
+      if (!channel?.isTextBased()) {
+        this.recordWelcomeFailure(member);
+        return;
+      }
       // 이중 방어 — API 저장 검증을 통과한 레거시 값이라도 타 길드 채널로는 환영 메시지를 보내지 않는다
       if (channel.isDMBased() || channel.guildId !== member.guild.id) {
         this.logger.warn(

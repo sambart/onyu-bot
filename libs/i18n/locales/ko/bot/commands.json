@@ -1,6 +1,7 @@
 {
   "meNoActivity": "최근 {days}일간 음성 채널 활동 기록이 없습니다.",
   "meError": "프로필 조회 중 오류가 발생했습니다.",
+  "meCardPeriodLockedNotice": "90일 · 1년 보기는 Onyu Auri 에서 쓸 수 있어요. 지금은 최근 {days}일을 보여 드려요.",
   "meBadgesError": "뱃지를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
   "meButtonLabel": "마이페이지에서 더 보기",
   "meRecapNotStarted": "2026 결산은 12월 15일에 열려요.",
@@ -125,5 +126,8 @@
   "adminAssistScreenNotesLabel": "알아둘 점",
   "adminAssistScreenRedirectLabel": "이름을 알려 주시면 분석해 드려요. 지금은 이 화면에서 확인할 수 있어요",
   "adminAssistDiagnosisUnavailable": "지금은 상태를 확인하지 못했어요. 아래 항목을 직접 확인해 주세요.",
-  "adminAssistGuideLink": "📖 가이드: {url}"
+  "adminAssistGuideLink": "📖 가이드: {url}",
+  "adminAssistFactNoteTierServerPro": "이 기능은 Onyu Server Pro 에서 쓸 수 있어요",
+  "adminAssistFactNoteTierAuri": "이 기능은 Onyu Auri 에서 쓸 수 있어요",
+  "adminAssistFactNoteAudienceMember": "이 기능은 서버 멤버도 볼 수 있어요"
 }

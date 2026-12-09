@@ -1,6 +1,7 @@
 {
   "meNoActivity": "過去{days}日間のボイスチャンネル活動記録はありません。",
   "meError": "プロフィール取得中にエラーが発生しました。",
+  "meCardPeriodLockedNotice": "90日・1年表示は Onyu Auri でご利用いただけます。今は直近{days}日を表示しています。",
   "meBadgesError": "バッジを読み込めませんでした。しばらくしてからもう一度お試しください。",
   "meButtonLabel": "マイページで詳細を見る",
   "meRecapNotStarted": "2026年の振り返りは12月15日に公開されます。",

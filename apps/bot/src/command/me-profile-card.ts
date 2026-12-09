@@ -4,6 +4,7 @@ import type {
   MeProfileCardSummary,
   MeProfileResponse,
 } from '@onyu/bot-api-client';
+import { ME_CARD_PERIOD_MAX_DAYS } from '@onyu/shared';
 import {
   ActionRowBuilder,
   AttachmentBuilder,
@@ -28,6 +29,15 @@ import { getWebUrl } from '../common/util/web-url.util';
 // 버튼 customId — bot-me-interaction.handler.ts와 공유(F-VOICE-064/065)
 const CUSTOM_ID_ACTIVITY_DETAIL = 'me:activity_detail';
 const CUSTOM_ID_LEADERBOARD = 'me:leaderboard';
+
+/**
+ * 잠긴 카드 기간 안내 여부(ONYU-358 R10) — 요청 일수가 적용 일수보다 크고 적용이 무료 상한(30)일 때만.
+ * 레이아웃 B(적용 15)나 기간을 모르는 구 API(응답 days 15)는 조건이 맞지 않아 안내하지 않는다.
+ * 순수 함수 — Nest provider 로 만들지 않는다.
+ */
+export function shouldNotifyLockedPeriod(requestedDays: number, appliedDays: number): boolean {
+  return requestedDays > appliedDays && appliedDays === ME_CARD_PERIOD_MAX_DAYS.free;
+}
 
 /** 카드 조회 — `apiClient.getMeProfile()`의 얇은 래퍼(조회/응답조립 분리, ESLint 함수 길이 warn 회피) */
 export async function fetchMeProfileCard(

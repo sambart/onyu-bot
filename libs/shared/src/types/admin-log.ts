@@ -24,7 +24,8 @@ export type AdminLogKind =
   | 'llm_quota_warning' // 훅⑦ LLM 쿼터 80% 도달
   | 'moco_rank_auto_disabled' // 새싹 사냥 순위 채널 접근 불가로 자동 갱신 비활성화
   | 'newbie_mission_reward_failed' // 훅 신입 미션 완료 보상 역할 부여 실패 (집계 윈도우 미적용)
-  | 'inactive_role_hierarchy_violation'; // 비활동 저장 역할 위계 위반(F-INACTIVE-016 ③) — 알림 전용, KST 일 1회
+  | 'inactive_role_hierarchy_violation' // 비활동 저장 역할 위계 위반(F-INACTIVE-016 ③) — 알림 전용, KST 일 1회
+  | 'newbie_welcome_permission_blocked'; // 훅⑬ F-ADMIN-LOG-020 환영 메시지 연속 권한 실패 — 쿨다운 7일
 
 /**
  * 역할 조치 실패 사유 — `apps/api` 의 `RoleFailureReason`(`inactive-member-role-failure.ts`) 와 값이
@@ -63,6 +64,16 @@ export type AdminLogQuotaScope =
  */
 export type NewbieOnboardingFailureKind = 'welcome_message' | 'role_assignment' | 'config_lookup';
 
+/**
+ * 환영 채널 봇 권한 키 — `apps/api` 의 `WelcomeChannelPermissionKey` 와 값이 동일해야 한다.
+ * 동기 검증은 호출부의 캐스트 없는 대입으로 컴파일러가 수행한다(`AdminLogQuotaScope` 선례).
+ */
+export type NewbieWelcomeMissingPermission =
+  | 'ViewChannel'
+  | 'SendMessages'
+  | 'EmbedLinks'
+  | 'AttachFiles';
+
 /** 비활동 자동 역할 부여 · 복귀 회수 공통 결과 payload */
 export interface AdminLogInactiveRoleResultPayload {
   successCount: number;
@@ -100,6 +111,12 @@ export interface AdminLogPayloadMap {
   newbie_mission_reward_failed: { failCount: number };
   /** 역할 ID·이름을 넣지 않는다 — `<@&id>` 렌더 시 이름이 노출된다(F-INACTIVE-016 ③) */
   inactive_role_hierarchy_violation: { violations: InactiveRoleHierarchyTarget[] };
+  /** 멤버 식별 필드 없음 — 채널 ID · 권한 키 · 연속 실패 횟수만(F-ADMIN-LOG-020) */
+  newbie_welcome_permission_blocked: {
+    channelId: string;
+    missingPermissions: NewbieWelcomeMissingPermission[];
+    failStreak: number;
+  };
 }
 
 /**

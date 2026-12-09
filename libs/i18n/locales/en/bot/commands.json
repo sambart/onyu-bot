@@ -1,6 +1,7 @@
 {
   "meNoActivity": "No voice channel activity recorded in the last {days} days.",
   "meError": "An error occurred while fetching your profile.",
+  "meCardPeriodLockedNotice": "Viewing 90 days or 1 year is available with Onyu Auri. Showing the last {days} days for now.",
   "meBadgesError": "Could not load your badges. Please try again in a moment.",
   "meButtonLabel": "See more on My Page",
   "meRecapNotStarted": "The 2026 recap opens on December 15.",
@@ -125,5 +126,8 @@
   "adminAssistScreenNotesLabel": "Good to know",
   "adminAssistScreenRedirectLabel": "Tell me a member name and I can analyze it. For now, you can check it on this screen",
   "adminAssistDiagnosisUnavailable": "We couldn't check the current status right now. Please check these items yourself.",
-  "adminAssistGuideLink": "📖 Guide: {url}"
+  "adminAssistGuideLink": "📖 Guide: {url}",
+  "adminAssistFactNoteTierServerPro": "This feature is available on Onyu Server Pro",
+  "adminAssistFactNoteTierAuri": "This feature is available on Onyu Auri",
+  "adminAssistFactNoteAudienceMember": "Server members can also see this feature"
 }

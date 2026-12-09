@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { BotI18nService } from '../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../common/application/locale-resolver.service';
 import { MeCommand } from './me.command';
-import { MeCommandDto } from './me.dto';
+import { MeCardPeriodOption, MeCommandDto } from './me.dto';
 
 const GUILD_ID = 'guild-1';
 const USER_ID = 'user-1';
@@ -23,6 +23,7 @@ function makeInteraction(overrides: Record<string, unknown> = {}): ChatInputComm
     deferReply: vi.fn().mockResolvedValue(undefined),
     editReply: vi.fn().mockResolvedValue(undefined),
     reply: vi.fn().mockResolvedValue(undefined),
+    followUp: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   } as unknown as ChatInputCommandInteraction;
 }
@@ -101,5 +102,22 @@ describe('MeCommand — pt-BR interaction', () => {
     expect(call.content).not.toBe(i18n.t('en', 'commands.meNoActivity', { days: 15 }));
     expect(call.content).toContain('15');
     expect(call.content).not.toMatch(/\{\w+\}/);
+  });
+
+  it('잠긴 기간 안내(ONYU-358)를 pt 문구로 ephemeral followUp 한다(미치환 {days} 없음 · en/ko 와 다름)', async () => {
+    apiClient.getMeProfile.mockResolvedValue(profileResponse({ days: 30 }));
+    const interaction = makeInteraction();
+    const dto = new MeCommandDto();
+    dto.period = MeCardPeriodOption.Days90;
+
+    await command.onMe(interaction, dto);
+
+    const expected = i18n.t('pt', 'commands.meCardPeriodLockedNotice', { days: 30 });
+    expect(interaction.followUp).toHaveBeenCalledTimes(1);
+    expect(interaction.followUp).toHaveBeenCalledWith({ content: expected, ephemeral: true });
+    expect(expected).toContain('30');
+    expect(expected).not.toMatch(/\{\w+\}/);
+    expect(expected).not.toBe(i18n.t('en', 'commands.meCardPeriodLockedNotice', { days: 30 }));
+    expect(expected).not.toBe(i18n.t('ko', 'commands.meCardPeriodLockedNotice', { days: 30 }));
   });
 });

@@ -1,0 +1,13 @@
+{
+  "granted": "Se ha asignado el rol.",
+  "removed": "Se ha removido el rol.",
+  "alreadyHas": "Ya tienes este rol.",
+  "notFound": "No se encontró la configuración del botón del rol.",
+  "noPermission": "No tengo permiso para asignar este rol. Por favor, contacta a un administrador del servidor.",
+  "unknownRole": "No se pudo encontrar el rol especificado.",
+  "swapped": "Se han actualizado tus roles.",
+  "alreadySelected": "Ya seleccionaste esto.",
+  "locked": "Se está procesando tu solicitud. Por favor, vuelve a intentarlo en un momento.",
+  "invalid": "Solicitud no válida.",
+  "genericError": "Ocurrió un error. Por favor, vuelve a intentarlo en un momento."
+}

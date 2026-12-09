@@ -49,6 +49,8 @@ export type PremiumFeatureKey =
   | 'guild.activityWindow.oneYear'
   /** U14 · F-LVL-39 — Pro 월간 리더보드(이번 달·지난 달) + F-LVL-41 월간 TOP 자동 게시(길드 스코프, 티저 없음) */
   | 'guild.leaderboard.monthly'
+  /** ONYU-357 · F-GEMINI-044 — Pro 월간 서버 리포트 자동 게시(길드 스코프) */
+  | 'guild.report.monthly'
   /** U8-B3 — 카드 Plus 배지(연속 구독 등급 표시) */
   | 'personal.badge.plus'
   /** U8-B3 — 카드 칭호(8종 중 선택) */
@@ -56,7 +58,9 @@ export type PremiumFeatureKey =
   /** U8-B4 · F-SUB-042 — 개인 AI(best-friend·me-ment) 일 한도 Plus 상향 */
   | 'personal.ai.quota'
   /** U10 · F-SUB-049 — 서버 레벨 리더보드 Plus 하이라이트(이름 강조 + Plus 칩) */
-  | 'personal.leaderboard.highlight';
+  | 'personal.leaderboard.highlight'
+  /** ONYU-358 — `/미` 카드 기간 90일 · 1년 선택(무료는 15 · 30일) */
+  | 'personal.card.period';
 
 /** `PremiumFeatureKey` → { scope, requiredTier } 단일 출처. 잠금 배지가 "Auri/Server Pro" 중 무엇을 표시할지 이 값으로 결정한다. */
 export const PREMIUM_FEATURE_CATALOG: Record<
@@ -71,10 +75,12 @@ export const PREMIUM_FEATURE_CATALOG: Record<
   'guild.export.csv': { scope: 'guild', requiredTier: 'pro' },
   'guild.activityWindow.oneYear': { scope: 'guild', requiredTier: 'pro' },
   'guild.leaderboard.monthly': { scope: 'guild', requiredTier: 'pro' },
+  'guild.report.monthly': { scope: 'guild', requiredTier: 'pro' },
   'personal.badge.plus': { scope: 'user', requiredTier: 'plus' },
   'personal.title': { scope: 'user', requiredTier: 'plus' },
   'personal.ai.quota': { scope: 'user', requiredTier: 'plus' },
   'personal.leaderboard.highlight': { scope: 'user', requiredTier: 'plus' },
+  'personal.card.period': { scope: 'user', requiredTier: 'plus' },
 };
 
 /**

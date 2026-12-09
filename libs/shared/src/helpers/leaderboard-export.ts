@@ -6,6 +6,7 @@
  * 🔒 법무(R-U14-1 (a)): 사용자 단위 행이지만 Discord 사용자 ID 열은 두지 않는다 — 열 = 순위 · 표시명 · 레벨 · XP · 지표값.
  */
 import type { LeaderboardMetric, LeaderboardPeriod } from '../types/level';
+import { sanitizeExportFilenamePart } from './activity-export';
 
 /** 모든 조합 공통 열 — 순위 · 표시명(이름 가리기 멤버는 로케일별 익명 문구) · 레벨 · 누적 XP */
 export const LEADERBOARD_EXPORT_BASE_COLUMNS = ['rank', 'display_name', 'level', 'xp'] as const;
@@ -22,12 +23,6 @@ export const LEADERBOARD_EXPORT_TRUNCATED_HEADER = 'X-Onyu-Export-Truncated';
 const FILENAME_PREFIX = 'onyu-leaderboard';
 const FILENAME_EXTENSION = '.csv';
 const ALL_PERIOD_KEY = 'all';
-/** 파일명에 허용하지 않는 문자(ASCII 영숫자·`_`·`-` 외) — 헤더 주입·경로 문자 차단용. */
-const FILENAME_UNSAFE_PATTERN = /[^0-9A-Za-z_-]/g;
-
-function sanitizeFilenamePart(value: string): string {
-  return value.replace(FILENAME_UNSAFE_PATTERN, '');
-}
 
 /**
  * 지표 · 기간 조합이 추가하는 값 열 키. 월간(`period≠all`)은 `metric=xp` 에서만 유효하다(그 외 조합은 `all` 취급).
@@ -61,6 +56,6 @@ export function buildLeaderboardExportFilename(
   metric: LeaderboardMetric,
   periodKey: string | null,
 ): string {
-  const period = periodKey ? sanitizeFilenamePart(periodKey) : ALL_PERIOD_KEY;
-  return `${FILENAME_PREFIX}-${sanitizeFilenamePart(guildId)}-${metric}-${period}${FILENAME_EXTENSION}`;
+  const period = periodKey ? sanitizeExportFilenamePart(periodKey) : ALL_PERIOD_KEY;
+  return `${FILENAME_PREFIX}-${sanitizeExportFilenamePart(guildId)}-${metric}-${period}${FILENAME_EXTENSION}`;
 }

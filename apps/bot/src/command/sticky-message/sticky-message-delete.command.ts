@@ -24,6 +24,8 @@ import { StickyMessageDeleteDto } from './sticky-message-delete.dto';
     ko: '선택한 채널의 고정메세지를 모두 삭제합니다',
     'pt-BR': 'Exclui todas as mensagens fixas do canal selecionado',
     ja: '選択したチャンネルの固定メッセージをすべて削除',
+    'es-ES': 'Elimina todos los mensajes fijos del canal seleccionado',
+    'es-419': 'Elimina todos los mensajes fijos del canal seleccionado',
   },
   defaultMemberPermissions: PermissionFlagsBits.ManageGuild,
 })

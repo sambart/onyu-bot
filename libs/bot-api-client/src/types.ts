@@ -25,6 +25,7 @@ import type {
   LeaderboardDeniedReason,
   MeBadgesBotResponse,
   MeBadgesCardSummary,
+  MeCardPeriodDays,
   MeProfileCardSummary,
   MeRecapBotResponse,
   MessageCode,
@@ -358,6 +359,8 @@ export interface GetMeProfileOptions {
   locale: CanvasCardLocale;
   /** `/미 멘트` 옵션(F-VOICE-079 R3.5). 미지정 시 멘트 파이프라인 미진입 */
   mentType?: 'analysis';
+  /** `/미` 카드 기간(일, ONYU-358). API `MeProfileRequestDto.days` 와 수기 정합 · 미지정 = 15 */
+  days?: MeCardPeriodDays;
 }
 
 /** getRecapCard 요청 옵션(B1, 연말 결산) — API `MeRecapRequestDto`와 수기 정합 필수 */

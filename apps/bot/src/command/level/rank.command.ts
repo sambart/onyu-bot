@@ -32,6 +32,8 @@ interface RankTarget {
     ko: '내 또는 다른 멤버의 레벨 랭크 카드를 보여줍니다',
     'pt-BR': 'Mostra o cartão de nível seu ou de outro membro',
     ja: '自分または他のメンバーのレベルランクカードを表示',
+    'es-ES': 'Muestra tu tarjeta de nivel o la de otro miembro',
+    'es-419': 'Muestra tu tarjeta de nivel o la de otro miembro',
   },
 })
 @Injectable()

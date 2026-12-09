@@ -20,6 +20,8 @@ import { getWebUrl } from '../common/util/web-url.util';
     ko: 'Onyu의 주요 기능과 도움말을 확인합니다',
     'pt-BR': 'Mostra um guia rápido dos recursos do Onyu',
     ja: 'Onyuの主な機能とヘルプを表示',
+    'es-ES': 'Muestra una guía rápida de las funciones de Onyu',
+    'es-419': 'Muestra una guía rápida de las funciones de Onyu',
   },
 })
 @Injectable()

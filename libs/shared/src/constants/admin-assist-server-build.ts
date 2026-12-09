@@ -17,6 +17,10 @@ import type {
   ServerBuildRevertFailReason,
   ServerBuildRevertKeepReason,
   ServerBuildRiskKind,
+  ServerBuildRoleEmphasis,
+  ServerBuildRoleManualStepCode,
+  ServerBuildRoleOpKind,
+  ServerBuildRoleRiskKind,
   ServerBuildTemplateId,
   ServerBuildWiringTarget,
 } from '../types/admin-assist-server-build';
@@ -162,6 +166,8 @@ export const ADMIN_ASSIST_BUILD_PLAN_OP_KINDS = [
   'move',
   'set_access',
   'archive',
+  'role_permission',
+  'role_reorder',
 ] as const satisfies readonly ServerBuildPlanOpKind[];
 
 /** 리모델링 연산 4종(`create` 제외) — 청사진 `operations[].kind` 의 닫힌 집합(I-M4). */
@@ -386,6 +392,7 @@ export const ADMIN_ASSIST_BUILD_NOTICE_CODES = [
   'apply_not_available',
   'snapshot_truncated',
   'remodel_apply_pending',
+  'role_lint_scan_unavailable',
 ] as const satisfies readonly ServerBuildNoticeCode[];
 
 // ───────────── 서버 구조 되돌리기(ONYU-214, G2-5 PR-4) ─────────────
@@ -471,3 +478,162 @@ export const SERVER_BUILD_REMODEL_UNNAMED_LABELS: Readonly<Record<Tier1Locale, s
   ko: '(이름 없음)',
   en: '(unnamed)',
 };
+
+// ───────────── 서버 구조 역할 권한 · 위계 설계(ONYU-367, G2-5 PR-7) ─────────────
+
+/**
+ * 역할 연산 2종(권한 비트 · 위계). `ADMIN_ASSIST_BUILD_PLAN_OP_KINDS` 에는 들어 있지만 원장 허용값
+ * (`ADMIN_ASSIST_BUILD_OP_KINDS`)에는 **없다** — 적용 · 복구는 PR-8 이 함께 개방한다(F-203 이중 방어).
+ */
+export const ADMIN_ASSIST_BUILD_ROLE_OP_KINDS = [
+  'role_permission',
+  'role_reorder',
+] as const satisfies readonly ServerBuildRoleOpKind[];
+
+/** 역할 권한 연산 `itemId` 접두(`q1`…) — 같은 응답의 역할 키 `p<n>` 과 겹치지 않게 `p` 를 피했다(R9). */
+export const SERVER_BUILD_ROLE_PERMISSION_ITEM_ID_PREFIX = 'q';
+
+/** 위계 재배치 연산 `itemId` 접두(`h1`…). */
+export const SERVER_BUILD_ROLE_REORDER_ITEM_ID_PREFIX = 'h';
+
+/**
+ * 역할 위험 종류 4값 — **우선순위 순**(R18). 한 항목이 여러 위험에 걸리면 `kind` 는 이 순서의 첫째이고
+ * `kinds[]` 는 전부를 이 순서로 담는다. `hierarchy_raise` 는 여기에 없다(확인 집합에 오르지 않는 강조).
+ */
+export const SERVER_BUILD_ROLE_RISK_KINDS = [
+  'admin_holder_zero',
+  'role_admin_grant',
+  'role_admin_revoke',
+  'everyone_role_change',
+] as const satisfies readonly ServerBuildRoleRiskKind[];
+
+/** 항목 강조 종류 — 개별 확인 대상이 아니다. */
+export const SERVER_BUILD_ROLE_EMPHASIS_KINDS = [
+  'hierarchy_raise',
+] as const satisfies readonly ServerBuildRoleEmphasis[];
+
+/** "손으로 할 순서" 코드 6종 — 문구는 웹 i18n `role.manualSteps.<code>`. */
+export const SERVER_BUILD_ROLE_MANUAL_STEP_CODES = [
+  'open_role_settings',
+  'enable_permission',
+  'disable_permission',
+  'move_bot_role_up',
+  'drag_role',
+  'ask_higher_admin',
+] as const satisfies readonly ServerBuildRoleManualStepCode[];
+
+/** 결정론 역할 린트 제안 상한 🟨 — 초과분은 컴파일이 `limit_ops` 로 제외한다(R12). */
+export const SERVER_BUILD_ROLE_LINT_MAX_PROPOSALS = 20;
+
+/**
+ * 린트 RL-1 — `@everyone` 에서 끄도록 제안하는 warn 비트 7종(Q8 `structure-lint.recipe.ts` 의 warn 집합과 같다).
+ * 레시피를 import 하지 않고(도메인 → application 상향 금지) 값을 여기 두며, 동일성은 단위 스펙이 단언한다(R15).
+ * info 비트(`MentionEveryone` · `ManageMessages`)는 운영 선택일 수 있어 제안하지 않는다.
+ */
+export const SERVER_BUILD_ROLE_LINT_EVERYONE_WARN_KEYS = [
+  'Administrator',
+  'ManageGuild',
+  'ManageRoles',
+  'ManageChannels',
+  'BanMembers',
+  'KickMembers',
+  'ManageWebhooks',
+] as const;
+
+/**
+ * 린트 RL-2 — 보유자 0 비관리형 역할에서 끄도록 제안하는 관리 계열 비트(🟨): 금지 5 + 위험 확인 3 + 멤버 · 서버에 영향을 주는 계열.
+ * 표현 관리 비트는 discord.js 별칭 두 키 중 `permissionKeysFromBits` 가 내는 `ManageEmojisAndStickers` 로 적는다
+ * (다른 이름을 쓰면 비트 → 키 변환 결과와 대조되지 않는다).
+ */
+export const ADMIN_ASSIST_BUILD_ADMIN_CLASS_PERMISSION_KEYS = [
+  ...ADMIN_ASSIST_BUILD_FORBIDDEN_PERMISSION_KEYS,
+  ...ADMIN_ASSIST_BUILD_RISK_CONFIRM_PERMISSION_KEYS,
+  'BanMembers',
+  'ModerateMembers',
+  'MuteMembers',
+  'DeafenMembers',
+  'ManageMessages',
+  'MentionEveryone',
+  'ManageEvents',
+  'ManageThreads',
+  'ManageEmojisAndStickers',
+  'ViewAuditLog',
+] as const;
+
+/** 권한 묶음 5개 🟨 — 미리보기 P1 의 그룹 순서이기도 하다. */
+export const ADMIN_ASSIST_BUILD_PERMISSION_GROUP_IDS = [
+  'general',
+  'moderation',
+  'text',
+  'voice',
+  'advanced',
+] as const;
+
+export type AdminAssistBuildPermissionGroupId =
+  (typeof ADMIN_ASSIST_BUILD_PERMISSION_GROUP_IDS)[number];
+
+/**
+ * 권한 키 → 묶음의 **단일 소스**(R20). 키는 discord.js `PermissionFlagsBits` 정식 키(별칭 비트는 `permissionKeysFromBits` 가
+ * 내는 이름 하나)이며 묶음 간 중복이 없다. api 스펙이 `PermissionFlagsBits` 전수와, 웹 parity 가 ko · en 키와 대조한다 —
+ * discord.js 업그레이드로 비트가 늘면 그 스펙이 실패해 번역 누락을 막는다.
+ */
+export const ADMIN_ASSIST_BUILD_PERMISSION_GROUPS = {
+  general: [
+    'ViewChannel',
+    'ManageChannels',
+    'ManageRoles',
+    'ManageGuild',
+    'ViewAuditLog',
+    'ManageWebhooks',
+    'ManageEmojisAndStickers',
+    'CreateGuildExpressions',
+    'CreateEvents',
+    'ManageEvents',
+    'ViewGuildInsights',
+    'ViewCreatorMonetizationAnalytics',
+  ],
+  moderation: [
+    'CreateInstantInvite',
+    'ChangeNickname',
+    'ManageNicknames',
+    'KickMembers',
+    'BanMembers',
+    'ModerateMembers',
+  ],
+  text: [
+    'SendMessages',
+    'SendMessagesInThreads',
+    'CreatePublicThreads',
+    'CreatePrivateThreads',
+    'EmbedLinks',
+    'AttachFiles',
+    'AddReactions',
+    'UseExternalEmojis',
+    'UseExternalStickers',
+    'MentionEveryone',
+    'ManageMessages',
+    'PinMessages',
+    'BypassSlowmode',
+    'ManageThreads',
+    'ReadMessageHistory',
+    'SendTTSMessages',
+    'SendVoiceMessages',
+    'SendPolls',
+  ],
+  voice: [
+    'Connect',
+    'Speak',
+    'Stream',
+    'UseEmbeddedActivities',
+    'UseSoundboard',
+    'UseExternalSounds',
+    'UseVAD',
+    'PrioritySpeaker',
+    'MuteMembers',
+    'DeafenMembers',
+    'MoveMembers',
+    'SetVoiceChannelStatus',
+    'RequestToSpeak',
+  ],
+  advanced: ['Administrator', 'UseApplicationCommands', 'UseExternalApps'],
+} as const satisfies Record<AdminAssistBuildPermissionGroupId, readonly string[]>;

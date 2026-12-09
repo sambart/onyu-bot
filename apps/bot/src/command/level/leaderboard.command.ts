@@ -25,6 +25,8 @@ const DEFAULT_PAGE = 1;
     ko: '서버 레벨 리더보드를 보여줍니다',
     'pt-BR': 'Mostra o placar de níveis do servidor',
     ja: 'サーバーのレベルランキングを表示',
+    'es-ES': 'Muestra la clasificación de niveles del servidor',
+    'es-419': 'Muestra la clasificación de niveles del servidor',
   },
 })
 @Injectable()

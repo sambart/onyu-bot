@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { BotI18nService } from '../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../common/application/locale-resolver.service';
 import { MeCommand } from './me.command';
-import { MeCommandDto, MeViewOption } from './me.dto';
+import { MeCardPeriodOption, MeCommandDto, MeViewOption } from './me.dto';
 import { ProfileCommand } from './profile.command';
 
 const COMMAND_DECORATOR_KEY = '__command_decorator__';
@@ -32,6 +32,7 @@ function makeInteraction(overrides: Record<string, unknown> = {}): ChatInputComm
     deferReply: vi.fn().mockResolvedValue(undefined),
     editReply: vi.fn().mockResolvedValue(undefined),
     reply: vi.fn().mockResolvedValue(undefined),
+    followUp: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   } as unknown as ChatInputCommandInteraction;
 }
@@ -118,6 +119,39 @@ describe('ProfileCommand', () => {
 
       expect(apiClient.getMeProfile).toHaveBeenCalledWith(
         expect.objectContaining({ viewOption: 'voice' }),
+      );
+    });
+
+    it('별칭에서도 기간 옵션(1y)이 days:365 로 getMeProfile 에 전달되고, 옵션 없으면 days 키가 없다(ONYU-358)', async () => {
+      const withPeriod = new MeCommandDto();
+      withPeriod.period = MeCardPeriodOption.Year1;
+
+      await command.onMe(makeInteraction(), withPeriod);
+      await command.onMe(makeInteraction(), new MeCommandDto());
+
+      expect(apiClient.getMeProfile.mock.calls[0][0]).toEqual(
+        expect.objectContaining({ days: 365 }),
+      );
+      expect(apiClient.getMeProfile.mock.calls[1][0] as Record<string, unknown>).not.toHaveProperty(
+        'days',
+      );
+    });
+
+    it('별칭에서도 잠긴 기간(응답 days 30)이면 ephemeral 안내 followUp 1회다(ONYU-358)', async () => {
+      apiClient.getMeProfile.mockResolvedValue({
+        ok: true,
+        days: 30,
+        data: { imageBase64: Buffer.from('png').toString('base64') },
+      });
+      const interaction = makeInteraction();
+      const dto = new MeCommandDto();
+      dto.period = MeCardPeriodOption.Days90;
+
+      await command.onMe(interaction, dto);
+
+      expect(interaction.followUp).toHaveBeenCalledTimes(1);
+      expect(interaction.followUp).toHaveBeenCalledWith(
+        expect.objectContaining({ ephemeral: true }),
       );
     });
 

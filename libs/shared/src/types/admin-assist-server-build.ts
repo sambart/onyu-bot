@@ -104,8 +104,20 @@ export type ServerBuildItemKind = 'role' | 'category' | 'text_channel' | 'voice_
 /** 원장 `opKind` — PR-2 는 추가만. 영속 허용값이라 리모델링 연산을 넣지 않는다(ONYU-272 R16). */
 export type ServerBuildOpKind = 'create';
 /** plan · 미리보기 어휘 — 영속 원장 허용값(`ServerBuildOpKind`)과 분리한다(앱 계약 ④). */
-export type ServerBuildPlanOpKind = 'create' | 'rename' | 'move' | 'set_access' | 'archive';
-export type ServerBuildRemodelOpKind = Exclude<ServerBuildPlanOpKind, 'create'>;
+export type ServerBuildPlanOpKind =
+  | 'create'
+  | 'rename'
+  | 'move'
+  | 'set_access'
+  | 'archive'
+  | ServerBuildRoleOpKind;
+/**
+ * 리모델링 연산 4종 — 역할 연산(`ServerBuildRoleOpKind`)이 `ServerBuildPlanOpKind` 에 들어와도 러너 · 청사진 파서의 닫힌
+ * 집합이 넓어지지 않도록 `Exclude` 가 아니라 명시 리터럴로 둔다(ONYU-367 R3).
+ */
+export type ServerBuildRemodelOpKind = 'rename' | 'move' | 'set_access' | 'archive';
+/** 역할 연산 2종(권한 비트 · 위계) — 역할 권한 스위치 on 일 때만 계획에 든다. 원장 허용값이 아니다(ONYU-367 R3). */
+export type ServerBuildRoleOpKind = 'role_permission' | 'role_reorder';
 /**
  * 항목 상태 — 종전 3값(`add` · `reuse` · `excluded`)에 리모델링 2값(`change` · `archive`)을 더했다.
  * 리모델링 항목은 `add` 를 쓰지 않는다(웹 편집 시드가 `add` 의 현재 이름을 rename 으로 시드하는 함정).
@@ -153,7 +165,7 @@ export type ServerBuildExcludeReason =
   | 'bot_cannot_view_parent_category'
   | ServerBuildRemodelExcludeReason;
 
-/** 안내 코드 — 종전 6값 + 리모델링 2값. */
+/** 안내 코드 — 종전 6값 + 리모델링 2값 + 역할 린트 1값. */
 export type ServerBuildNoticeCode =
   | 'default_channels_kept'
   | 'bot_role_position'
@@ -164,7 +176,9 @@ export type ServerBuildNoticeCode =
   /** 스냅샷 상한(채널 200 · 역할 100)으로 일부만 LLM 에 보냈다(F-187 7항) */
   | 'snapshot_truncated'
   /** 리모델링 연산이 있어 지금은 적용할 수 없다(F-194 3항 — 웹 적용 버튼 비활성의 서버 신호) */
-  | 'remodel_apply_pending';
+  | 'remodel_apply_pending'
+  /** 멤버 스캔이 실패 · 근사라 역할 정리 제안을 만들지 않았다(ONYU-367 R7) */
+  | 'role_lint_scan_unavailable';
 
 export interface ServerBuildPreviewItem {
   /** 서버 부여 · 같은 빌드 안에서 안정(`r1` · `k1` · `c1` …). 제외 · 이름 수정의 키 */
@@ -190,8 +204,8 @@ export interface ServerBuildPreviewItem {
   botOverwriteAdded?: boolean;
   /** `status='excluded'` · `'reuse'` 의 사유 */
   reasonCode?: ServerBuildExcludeReason;
-  /** 리모델링 항목에만(추가 항목은 생략). 이 값이 있으면 `name` 은 변경 후 이름이다 */
-  opKind?: ServerBuildRemodelOpKind;
+  /** 리모델링 · 역할 연산 항목에만(추가 항목은 생략). 리모델링이면 `name` 은 변경 후 이름이다 */
+  opKind?: ServerBuildRemodelOpKind | ServerBuildRoleOpKind;
   /** 같은 기존 객체를 가리키는 항목 묶음 키(`g1` …) — 미리보기 안에서만 의미, Discord ID · 토큰 아님 */
   targetKey?: string;
   /** 변경 전 요약(표시용 · 멤버 정보 없음) */
@@ -202,6 +216,88 @@ export interface ServerBuildPreviewItem {
   impact?: ServerBuildItemImpact;
   /** `reasonCode='protected_object'` 의 세부 사유(F-190 1항) */
   protectionDetail?: AdminAssistBuildProtectionReason;
+  /** `opKind='role_permission'` — 켜지는 · 꺼지는 권한(키 이름) + 탈락 비트(ONYU-367 R14 · 역할 권한 스위치 on 일 때만) */
+  roleDiff?: ServerBuildRoleDiff;
+  /** `opKind='role_reorder'` — 위계 이동 요약 */
+  roleMove?: ServerBuildRoleMove;
+  /** 역할 연산의 영향 인원 수(멤버 ID · 역할 ID 없음) */
+  roleImpact?: ServerBuildRoleImpact;
+  /** `status='excluded'` 역할 항목의 "손으로 할 순서" 코드 — 금지 비트에는 없다 */
+  manualSteps?: ServerBuildRoleManualStep[];
+  /** 개별 확인 대상은 아니지만 강조할 사항(위계 상승) */
+  emphasis?: ServerBuildRoleEmphasis[];
+}
+
+/** 손으로 할 순서 코드 6종 — 문구는 웹 i18n(`role.manualSteps.<code>`). */
+export type ServerBuildRoleManualStepCode =
+  | 'open_role_settings'
+  | 'enable_permission'
+  | 'disable_permission'
+  | 'move_bot_role_up'
+  | 'drag_role'
+  | 'ask_higher_admin';
+
+export interface ServerBuildRoleManualStep {
+  code: ServerBuildRoleManualStepCode;
+  /** `enable_permission` · `disable_permission` 의 권한 키 이름 */
+  permission?: string;
+}
+
+/** 강조 종류 — 확인 집합(`requiredRiskConfirmations`)에 오르지 않는다. */
+export type ServerBuildRoleEmphasis = 'hierarchy_raise';
+
+/** 역할 권한 diff — 권한은 키 이름(문구는 웹 i18n), 비트 숫자는 "자세히" 표시용 `bits` 1필드(R22). */
+export interface ServerBuildRoleDiff {
+  enabled: string[];
+  disabled: string[];
+  /** 컴파일에서 탈락한 비트와 사유(`forbidden_bit` 는 연산에 담기지 않는다) */
+  dropped: ServerBuildRoleDroppedBit[];
+  /** 10진 비트 문자열 — 표시용 */
+  bits: { enabled: string; disabled: string };
+}
+
+export interface ServerBuildRoleDroppedBit {
+  key: string;
+  reason: ServerBuildExcludeReason;
+  /** `forbidden_bit` 중 `@everyone` 에 안전 6 밖 비트를 켜려던 경우(R19) */
+  everyoneNonSafe?: boolean;
+}
+
+/** 위계 이동 요약 — 순번은 위에서 아래 1-based 이고 Discord position · 역할 ID 가 아니다. */
+export interface ServerBuildRoleMove {
+  /** 이 역할 바로 아래로 이동 */
+  belowLabel: ServerBuildRoleLabel;
+  fromRank: number;
+  toRank: number;
+}
+
+/** 역할 연산 영향 — 집계 인원 수만. 근사 여부는 미리보기 `impact.isApproximate` 와 같은 뜻이다. */
+export interface ServerBuildRoleImpact {
+  lostMembers: number;
+  gainedMembers: number;
+  /** 관리 계열 비트별 잃는 · 새로 갖는 멤버 수 */
+  byPermission: { key: string; lost: number; gained: number }[];
+  /** 관리 자격 보유 인원 전 · 후(소유자 제외) */
+  adminHoldersBefore: number;
+  adminHoldersAfter: number;
+  isApproximate: boolean;
+}
+
+/** P5 위계 행 — 위에서 아래 순서. Discord 역할 ID 없음(R13). */
+export interface ServerBuildRoleHierarchyRow {
+  label: ServerBuildRoleLabel;
+  /** 이 계획이 건드리는 역할이면 같은 역할 항목의 `targetKey` */
+  targetKey?: string;
+  isMoved: boolean;
+  isEditable: boolean;
+}
+
+/** P5 위계 전 · 후. `before` 가 null 이면 이동이 없어 "후" 열만 보인다. 경계는 "그 행 위는 바꿀 수 없음" 이 시작되는 인덱스. */
+export interface ServerBuildRoleHierarchy {
+  before: ServerBuildRoleHierarchyRow[] | null;
+  after: ServerBuildRoleHierarchyRow[];
+  botBoundary: number | null;
+  requesterBoundary: number | null;
 }
 
 /** 리모델링 항목의 변경 전 요약 — Discord position 숫자 · ID 없음. */
@@ -232,7 +328,16 @@ export type ServerBuildRemodelRiskKind =
   | 'channel_newly_public'
   | 'channel_full_lock'
   | 'everyone_overwrite_change';
-export type ServerBuildRiskKind = 'permission_grant_risky' | ServerBuildRemodelRiskKind;
+/** 역할 위험 종류 4값 — 우선순위 순(ONYU-367 R18). `hierarchy_raise` 는 위험이 아니라 `emphasis` 다. */
+export type ServerBuildRoleRiskKind =
+  | 'admin_holder_zero'
+  | 'role_admin_grant'
+  | 'role_admin_revoke'
+  | 'everyone_role_change';
+export type ServerBuildRiskKind =
+  | 'permission_grant_risky'
+  | ServerBuildRemodelRiskKind
+  | ServerBuildRoleRiskKind;
 
 /** 위험 — 항목당 1건(`id` = `risk:` + itemId, E16 DTO 패턴 `^risk:[a-z]\d{1,3}$`). */
 export interface ServerBuildRisk {
@@ -256,6 +361,8 @@ export interface ServerBuildPreviewSummary {
   editableRoles: { editable: number; total: number };
   /** 활성 리모델링 연산 수 — 리모델링 행에서만 */
   change?: { rename: number; move: number; setAccess: number; archive: number };
+  /** 역할 연산 건수 — 역할 권한 스위치 on 이고 역할 항목이 있을 때만 */
+  roleChange?: { permission: number; reorder: number; manual: number };
 }
 
 /** P2 · P6 셀 — overwrite 상태(허용 · 거부 · 상속), 유효 권한이 아니다. */
@@ -360,6 +467,8 @@ export interface ServerBuildPreview {
   roleViews?: ServerBuildRoleView[];
   /** P6 목록용 — ID 없음 */
   channelDirectory?: ServerBuildChannelDirectoryEntry[];
+  /** P5 — 역할 권한 스위치 on 이고 역할 항목(활성 · 수동)이 1개 이상일 때만 */
+  roleHierarchy?: ServerBuildRoleHierarchy;
 }
 
 export interface ServerBuildTemplateSummary {
@@ -384,6 +493,8 @@ export interface ServerBuildDesignStatusResponse {
    * 리모델링 스위치(ONYU-272) env 값 그대로 — 설계 off 응답에도 포함된다(E11 의 유일한 확장 필드).
    */
   remodelEnabled: boolean;
+  /** 역할 권한 스위치(ONYU-367) env 값 — 설계 off 응답에도 포함된다(E11 의 추가 필드) */
+  rolePermissionEnabled?: boolean;
   bot: ServerBuildBotSummary | null;
   /** 읽기 실패를 200 으로 알린다(상태 화면 용도 — E12 는 503) */
   discordState: 'ok' | 'unavailable';

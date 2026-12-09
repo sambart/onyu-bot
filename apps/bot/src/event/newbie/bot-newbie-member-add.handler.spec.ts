@@ -2612,4 +2612,143 @@ describe('BotNewbieMemberAddHandler', () => {
       });
     });
   });
+
+  // ──────────────────────────────────────────────────────
+  // ONYU-359 C1 — 환영 채널 fetch 실패(삭제 · 권한 없음)·비텍스트 채널도 실패로 계상한다.
+  // 연속 권한 실패 알림(F-NEWBIE-021)의 입력이므로 welcome_message 관리 로그 기록 + welcome-failed 계측 둘 다 남긴다.
+  // ──────────────────────────────────────────────────────
+  describe('환영 채널 fetch 실패 계상 (ONYU-359 C1)', () => {
+    function givenWelcomeConfig(overrides: Partial<NewbieConfigDto> = {}): void {
+      apiClient.getNewbieConfig.mockResolvedValue(
+        makeConfig({ welcomeEnabled: true, welcomeChannelId: 'ch-1', ...overrides }),
+      );
+    }
+
+    function welcomeFailureCalls() {
+      return apiClient.recordNewbieOnboardingFailure.mock.calls.filter(
+        (call) => (call[0] as { kind: string }).kind === 'welcome_message',
+      );
+    }
+
+    it.each([
+      [
+        'channels.fetch 가 reject(삭제 · 권한 없음)',
+        () => discordClient.channels.fetch.mockRejectedValue(new Error('Missing Access')),
+      ],
+      ['channels.fetch 가 null 반환', () => discordClient.channels.fetch.mockResolvedValue(null)],
+      [
+        '텍스트 기반이 아닌 채널(isTextBased=false)',
+        () =>
+          discordClient.channels.fetch.mockResolvedValue({
+            isTextBased: () => false,
+            isDMBased: () => false,
+            guildId: 'guild-1',
+          }),
+      ],
+    ])('%s → welcome_message 실패 기록 1회 + welcome-failed 계측 1회', async (_label, arrange) => {
+      givenWelcomeConfig();
+      arrange();
+      const member = makeMember();
+
+      await handler.handleGuildMemberAdd(member);
+
+      expect(apiClient.recordNewbieOnboardingFailure).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordNewbieOnboardingFailure).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        memberId: 'member-1',
+        kind: 'welcome_message',
+      });
+      expect(apiClient.recordAutoAction).toHaveBeenCalledTimes(1);
+      expect(apiClient.recordAutoAction).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        domain: 'newbie',
+        action: 'welcome-failed',
+      });
+    });
+
+    it('fetch 실패 시 welcome-sent 는 계상하지 않는다 (성공 신호가 streak 을 지우면 안 된다)', async () => {
+      givenWelcomeConfig();
+      discordClient.channels.fetch.mockRejectedValue(new Error('Unknown Channel'));
+
+      await handler.handleGuildMemberAdd(makeMember());
+
+      const actions = apiClient.recordAutoAction.mock.calls.map(
+        (call) => (call[0] as { action: string }).action,
+      );
+      expect(actions).not.toContain('welcome-sent');
+      expect(actions).not.toContain('welcome-canvas-sent');
+    });
+
+    it('fetch 실패가 미션 생성 · 역할 부여를 막지 않는다', async () => {
+      givenWelcomeConfig({ missionEnabled: true, roleEnabled: true, newbieRoleId: 'role-1' });
+      discordClient.channels.fetch.mockResolvedValue(null);
+      const member = makeMember();
+
+      await expect(handler.handleGuildMemberAdd(member)).resolves.toBeUndefined();
+
+      expect(apiClient.sendMemberJoin).toHaveBeenCalledTimes(1);
+      expect(member.roles.add).toHaveBeenCalledWith('role-1');
+    });
+
+    it('실패 기록 API 가 reject 해도 핸들러는 resolve 하고 다음 단계가 계속된다 (fire-and-forget)', async () => {
+      givenWelcomeConfig({ missionEnabled: true });
+      discordClient.channels.fetch.mockResolvedValue(null);
+      apiClient.recordNewbieOnboardingFailure.mockRejectedValue(new Error('api down'));
+      apiClient.recordAutoAction.mockRejectedValue(new Error('api down'));
+
+      await expect(handler.handleGuildMemberAdd(makeMember())).resolves.toBeUndefined();
+
+      expect(apiClient.sendMemberJoin).toHaveBeenCalledTimes(1);
+    });
+
+    it('정상 텍스트 채널 발송 성공이면 welcome_message 실패를 기록하지 않는다', async () => {
+      givenWelcomeConfig({ welcomeDisplayMode: 'EMBED' });
+      discordClient.channels.fetch.mockResolvedValue({
+        isTextBased: () => true,
+        isDMBased: () => false,
+        guildId: 'guild-1',
+        send: vi.fn().mockResolvedValue(undefined),
+      });
+
+      await handler.handleGuildMemberAdd(makeMember());
+
+      expect(welcomeFailureCalls()).toHaveLength(0);
+    });
+
+    it('환영이 꺼져 있으면 채널을 조회하지 않고 실패도 기록하지 않는다', async () => {
+      givenWelcomeConfig({ welcomeEnabled: false });
+      discordClient.channels.fetch.mockResolvedValue(null);
+
+      await handler.handleGuildMemberAdd(makeMember());
+
+      expect(discordClient.channels.fetch).not.toHaveBeenCalled();
+      expect(apiClient.recordNewbieOnboardingFailure).not.toHaveBeenCalled();
+      expect(apiClient.recordAutoAction).not.toHaveBeenCalled();
+    });
+
+    it('환영 채널 ID 가 없으면 채널을 조회하지 않고 실패도 기록하지 않는다', async () => {
+      givenWelcomeConfig({ welcomeChannelId: null });
+
+      await handler.handleGuildMemberAdd(makeMember());
+
+      expect(discordClient.channels.fetch).not.toHaveBeenCalled();
+      expect(apiClient.recordNewbieOnboardingFailure).not.toHaveBeenCalled();
+    });
+
+    it('스크리닝 통과 경로(handleScreeningPassed)에서도 채널 fetch 실패를 같은 방식으로 계상한다', async () => {
+      givenWelcomeConfig();
+      discordClient.channels.fetch.mockResolvedValue(null);
+
+      await handler.handleScreeningPassed(
+        makeMember({ pending: true }),
+        makeMember({ pending: false }),
+      );
+
+      expect(apiClient.recordNewbieOnboardingFailure).toHaveBeenCalledWith({
+        guildId: 'guild-1',
+        memberId: 'member-1',
+        kind: 'welcome_message',
+      });
+    });
+  });
 });

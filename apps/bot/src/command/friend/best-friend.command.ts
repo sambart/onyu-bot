@@ -41,6 +41,8 @@ const DUO_PUBLISH_CUSTOM_ID_PREFIX = 'friend:duo:publish:';
     ko: '내 베스트 프렌드 TOP을 카드로 보여줍니다',
     'pt-BR': 'Mostra o cartão TOP dos meus melhores amigos',
     ja: '自分のベストフレンドTOPをカードで表示',
+    'es-ES': 'Muestra la tarjeta TOP de tus mejores amigos',
+    'es-419': 'Muestra la tarjeta TOP de tus mejores amigos',
   },
 })
 @Injectable()

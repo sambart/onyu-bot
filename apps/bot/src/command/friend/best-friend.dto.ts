@@ -17,6 +17,8 @@ export class BestFriendCommandDto {
       ko: '이 사용자와의 케미를 확인합니다',
       'pt-BR': 'Veja a sintonia da sua dupla com este usuário',
       ja: 'このユーザーとのデュオ相性を確認',
+      'es-ES': 'Consulta la química de dúo con este usuario',
+      'es-419': 'Consulta la química de dúo con este usuario',
     },
     required: false,
     type: ParamType.USER,

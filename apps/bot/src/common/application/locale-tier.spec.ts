@@ -2,7 +2,7 @@
  * 로케일 tier 상수·테이블 헬퍼(`@onyu/shared`) 단위 테스트 (F-GENERAL-007).
  *
  * shared 는 자체 테스트 러너가 없어 i18n 자산의 테스트를 소유한 봇 프로젝트에 둔다.
- * 실제 `TIER2_LOCALES` 가 빈 목록이어도 2군 경로가 검증되도록 가짜 로케일 `xx` 를 주입한다.
+ * 실재 2군(pt · ja · es)이 전부 공개 콘텐츠를 가져 "공개 콘텐츠 없는 2군" 경로를 실례로 만들 수 없으므로, 그 경로는 가짜 로케일 `xx` 를 주입해 검증한다.
  */
 import {
   defineLocaleTable,
@@ -37,9 +37,9 @@ describe('tier 상수', () => {
     expect([...TIER1_LOCALES]).toEqual(['ko', 'en']);
   });
 
-  it('폴백 로케일은 1군이고 공개 콘텐츠 로케일은 ko·en·pt·ja 이다(A8, ja 3단계)', () => {
+  it('폴백 로케일은 1군이고 공개 콘텐츠 로케일은 ko·en·pt·ja·es 이다(A8, ja · es 3단계)', () => {
     expect(TIER1_LOCALES).toContain(TRANSLATION_FALLBACK_LOCALE);
-    expect([...PUBLIC_CONTENT_LOCALES]).toEqual(['ko', 'en', 'pt', 'ja']);
+    expect([...PUBLIC_CONTENT_LOCALES]).toEqual(['ko', 'en', 'pt', 'ja', 'es']);
   });
 
   it('LOCALE_ENDONYMS 는 모든 지원 로케일의 라벨을 가진다', () => {
@@ -67,6 +67,8 @@ describe('isTier1Locale / isSupportedLocale', () => {
     // ja 는 2026-10-28 2군 1단계(봇) 투입으로 지원 로케일이다
     expect(isSupportedLocale('ja')).toBe(true);
     expect(isSupportedLocale(null)).toBe(false);
+    // es 는 2026-12 2군 1단계(봇) 투입으로 지원 로케일이다 — 웹 숨김
+    expect(isSupportedLocale('es')).toBe(true);
   });
 });
 
@@ -160,7 +162,12 @@ describe('toPublicContentLocale', () => {
     expect(toPublicContentLocale('ja')).toBe('ja');
   });
 
-  it('공개 콘텐츠가 없는 로케일(2군)은 en 으로 접는다', () => {
+  it('es 는 공개 콘텐츠 로케일이라(3단계, ONYU-347) en 으로 접지 않고 그대로 돌려준다', () => {
+    expect(toPublicContentLocale('es')).toBe('es');
+  });
+
+  it('공개 콘텐츠가 없는 로케일(2군)은 en 으로 접는다 — 실재 2군(pt · ja · es)이 모두 공개라 가짜 로케일로 검증', () => {
+    // 가짜 로케일 xx 는 SupportedLocale 이 아니라 타입 우회가 필요하다 — 실재 로케일로는 이 경로를 만들 수 없다
     expect(toPublicContentLocale(FAKE_TIER2 as unknown as SupportedLocale)).toBe('en');
   });
   it('공개 콘텐츠 로케일 목록의 모든 값은 자기 자신으로 유지된다', () => {

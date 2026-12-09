@@ -422,6 +422,15 @@ export const LOCK_WALL_FEATURE_KEYS = [
   'my-ai-narrative',
   'my-ai-persona',
   'my-premium-benefit',
+  // ONYU-352 — 길드 활동 1년 조회(잠긴 1년 버튼을 Free 길드 관리자가 본 횟수)
+  'guild-activity-one-year',
+  // ONYU-356 — 월간 리더보드 · 월간 TOP 자동 게시(잠금 칩을 Free 길드 관리자가 본 횟수 — 리더보드 · 레벨 설정 2곳 합산)
+  'guild-leaderboard-monthly',
+  // ONYU-357 — 월간 서버 리포트 설정(잠긴 월간 토글을 Free 길드 관리자가 본 횟수)
+  'guild-monthly-report',
+  // ONYU-358 — `/미` 카드 기간 90일 · 1년(무료가 잠긴 기간을 고른 횟수)
+  'me-card-period-90d',
+  'me-card-period-one-year',
 ] as const;
 export type LockWallFeatureKey = (typeof LOCK_WALL_FEATURE_KEYS)[number];
 

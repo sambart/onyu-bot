@@ -46,8 +46,8 @@ const UPDATE_HINT =
 const REGISTRY_PATH = resolve(__dirname, '../../../web/app/_public-content/commands-registry.json');
 
 /** 공개 로케일 → Discord 로케일 */
-const DISCORD_LOCALE_OF = { ko: 'ko', pt: 'pt-BR', ja: 'ja' } as const;
-const PUBLIC_LOCALES = ['ko', 'en', 'pt', 'ja'] as const;
+const DISCORD_LOCALE_OF = { ko: 'ko', pt: 'pt-BR', ja: 'ja', es: 'es-419' } as const;
+const PUBLIC_LOCALES = ['ko', 'en', 'pt', 'ja', 'es'] as const;
 type PublicLocale = (typeof PUBLIC_LOCALES)[number];
 type LocalizedText = Record<PublicLocale, string>;
 
@@ -103,8 +103,18 @@ interface CommandSpec {
 const COMMAND_SPECS: CommandSpec[] = [
   { command: VersionCommand, properties: [], source: 'version.command.ts' },
   { command: HelpCommand, properties: [], source: 'help.command.ts' },
-  { command: MeCommand, dto: MeCommandDto, properties: ['view'], source: 'me.command.ts' },
-  { command: ProfileCommand, dto: MeCommandDto, properties: ['view'], source: 'me.command.ts' },
+  {
+    command: MeCommand,
+    dto: MeCommandDto,
+    properties: ['view', 'period'],
+    source: 'me.command.ts',
+  },
+  {
+    command: ProfileCommand,
+    dto: MeCommandDto,
+    properties: ['view', 'period'],
+    source: 'me.command.ts',
+  },
   {
     command: BestFriendCommand,
     dto: BestFriendCommandDto,
@@ -370,7 +380,7 @@ describe('공개 커맨드 목록 패리티 — 레지스트리 ↔ 봇 커맨�
   });
 
   describe('별칭 정합', () => {
-    it('/profile 은 /me 항목의 별칭이며 설명 4로케일이 본 커맨드와 같다', () => {
+    it('/profile 은 /me 항목의 별칭이며 설명 공개 로케일이 본 커맨드와 같다', () => {
       const me = readCommandMeta(MeCommand);
       const profile = readCommandMeta(ProfileCommand);
 
@@ -379,6 +389,19 @@ describe('공개 커맨드 목록 패리티 — 레지스트리 ↔ 봇 커맨�
       ]);
       expect(profile.description).toBe(me.description);
       expect(profile.descriptionLocalizations).toEqual(me.descriptionLocalizations);
+    });
+  });
+
+  describe('es 현지화 정합', () => {
+    it('레지스트리 es 설명은 봇의 es-419 설명과 같고, es-ES 설명은 es-419 와 같다 (내부 로케일 es 1개가 Discord 두 키를 받는다)', () => {
+      for (const spec of COMMAND_SPECS) {
+        const localizations = readCommandMeta(spec.command).descriptionLocalizations;
+
+        expect(localizations?.['es-419'], `${spec.command.name} es-419`).toBeDefined();
+        expect(localizations?.['es-ES'], `${spec.command.name} es-ES`).toBe(
+          localizations?.['es-419'],
+        );
+      }
     });
   });
 
@@ -417,7 +440,7 @@ describe('공개 커맨드 목록 패리티 — 레지스트리 ↔ 봇 커맨�
       const total = [...keysByDto.values()].reduce((sum, keys) => sum + keys.length, 0);
 
       expect(keysByDto.size).toBe(7);
-      expect(total).toBe(7);
+      expect(total).toBe(8);
       for (const [dto, properties] of keysByDto) {
         const declared = Object.keys(new (dto as new () => object)());
         // useDefineForClassFields 설정에 따라 선언만 한 프로퍼티는 인스턴스 키에 안 나올 수 있다 — 나오면 정확히 같아야 한다.

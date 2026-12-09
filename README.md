@@ -88,7 +88,7 @@ Bot은 **얇은 클라이언트(thin client)** 로 설계되어 있습니다 —
 
 - **Runtime**: Node.js 24 + NestJS 11 (모듈러 아키텍처 + DI) · discord.js 14 + discord-nestjs 5
 - **Language**: TypeScript 5 (strict, `any` 금지 · floating promise 금지 등 ESLint 9 flat config)
-- **i18n**: [`libs/i18n`](libs/i18n) — ko · en 완역, ja · pt-BR 부분 번역(누락 키는 en 폴백).
+- **i18n**: [`libs/i18n`](libs/i18n) — ko · en 완역, ja · pt-BR · es 부분 번역(누락 키는 en 폴백).
   인터랙션 locale 기반 해석, 커맨드 이름·설명·옵션까지 현지화. 로케일 커버리지는 테스트로 강제
 - **커스텀 ESLint 룰 2종** — 로케일 리터럴 분기(`=== 'ko'`)·하드코딩 한글 금지([`eslint.i18n-rules.mjs`](eslint.i18n-rules.mjs)),
   길드 소속 검증을 거치지 않은 채널 메시지 전송 금지([`eslint.discord-rules.mjs`](eslint.discord-rules.mjs)) — 리뷰에서 반복 발견된 결함을 정적 검사로 차단
@@ -145,7 +145,7 @@ apps/bot/src/
 
 libs/shared/            # 공유 타입/상수 (Bot ↔ API 계약 타입, 로케일 상수)
 libs/bot-api-client/    # Bot → API HTTP 클라이언트 SDK
-libs/i18n/              # 다국어 로케일 (ko · en · ja · pt-BR, bot 네임스페이스)
+libs/i18n/              # 다국어 로케일 (ko · en · ja · pt-BR · es, bot 네임스페이스)
 eslint.*.mjs            # 공유 ESLint 설정 + 로컬 플러그인(i18n · discord 룰)
 .github/workflows/      # 이 리포의 CI (lint · typecheck · test · build)
 ```

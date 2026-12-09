@@ -1,6 +1,7 @@
 {
   "meNoActivity": "Nenhuma atividade em canal de voz registrada nos últimos {days} dias.",
   "meError": "Ocorreu um erro ao buscar seu perfil.",
+  "meCardPeriodLockedNotice": "Ver 90 dias ou 1 ano está disponível com o Onyu Auri. Por enquanto, mostrando os últimos {days} dias.",
   "meBadgesError": "Não foi possível carregar seus emblemas. Tente novamente em instantes.",
   "meButtonLabel": "Ver mais na Minha Página",
   "meRecapNotStarted": "O resumo de 2026 abre em 15 de dezembro.",

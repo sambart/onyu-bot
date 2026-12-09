@@ -8,9 +8,13 @@ import { ChatInputCommandInteraction, GuildMember } from 'discord.js';
 import { BotI18nService } from '../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../common/application/locale-resolver.service';
 import { respondWithErrorNotice } from '../common/util/interaction-response.util';
-import { MeCommandDto, MeViewOption } from './me.dto';
+import { ME_CARD_PERIOD_DAYS_BY_OPTION, MeCommandDto, MeViewOption } from './me.dto';
 import { handleBadgesView } from './me-badges-card';
-import { buildProfileCardReply, fetchMeProfileCard } from './me-profile-card';
+import {
+  buildProfileCardReply,
+  fetchMeProfileCard,
+  shouldNotifyLockedPeriod,
+} from './me-profile-card';
 import { handleRecapView } from './me-recap-card';
 
 @Command({
@@ -21,6 +25,8 @@ import { handleRecapView } from './me-recap-card';
     ko: '내 프로필과 음성 활동을 확인합니다',
     'pt-BR': 'Veja seu perfil e sua atividade de voz',
     ja: 'プロフィールとボイスアクティビティを確認',
+    'es-ES': 'Muestra tu perfil y tu actividad de voz',
+    'es-419': 'Muestra tu perfil y tu actividad de voz',
   },
 })
 @Injectable()
@@ -87,6 +93,8 @@ export class MeCommand {
       const avatarUrl = interaction.user.displayAvatarURL({ extension: 'png', size: 128 });
 
       const viewOption = dto.view === MeViewOption.Voice ? 'voice' : undefined;
+      // 옵션 미지정이면 days 키를 싣지 않는다(API 기본 15 — 무료 카드 · 캐시 키 불변)
+      const requestedDays = dto.period ? ME_CARD_PERIOD_DAYS_BY_OPTION[dto.period] : undefined;
 
       const result = await fetchMeProfileCard(this.apiClient, {
         guildId: interaction.guildId,
@@ -99,6 +107,7 @@ export class MeCommand {
         // 스킵과 쿼터 미소모는 API의 `effectiveMentType` 가드(D6)가 소유한다(A1, 판정
         // 중복 금지). 봇은 view를 선판정하지 않는다.
         mentType: 'analysis',
+        ...(requestedDays !== undefined ? { days: requestedDays } : {}),
       });
 
       const reply = buildProfileCardReply({
@@ -112,12 +121,38 @@ export class MeCommand {
       });
 
       await interaction.editReply(reply);
+
+      if (requestedDays !== undefined && shouldNotifyLockedPeriod(requestedDays, result.days)) {
+        await this.notifyLockedPeriod(interaction, locale, result.days);
+      }
     } catch (error) {
       this.logger.error('Me command error', error instanceof Error ? error.stack : String(error));
       await respondWithErrorNotice(
         interaction,
         this.i18n.t(locale, 'commands.meError'),
         this.logger,
+      );
+    }
+  }
+
+  /**
+   * 잠긴 기간(90일 · 1년)을 고른 본인에게만 보이는 안내(ONYU-358 R10). 카드는 이미 성공했으므로
+   * 실패해도 오류 안내를 덧붙이지 않고 warn 로그만 남긴다.
+   */
+  private async notifyLockedPeriod(
+    interaction: ChatInputCommandInteraction,
+    locale: string,
+    appliedDays: number,
+  ): Promise<void> {
+    try {
+      await interaction.followUp({
+        content: this.i18n.t(locale, 'commands.meCardPeriodLockedNotice', { days: appliedDays }),
+        ephemeral: true,
+      });
+    } catch (error) {
+      this.logger.warn(
+        'Me card period notice failed',
+        error instanceof Error ? error.stack : String(error),
       );
     }
   }

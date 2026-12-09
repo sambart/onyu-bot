@@ -14,14 +14,15 @@ export const TIER1_LOCALES = ['ko', 'en'] as const;
 /**
  * en 폴백을 허용하는 2군 로케일. pt(브라질 포르투갈어)는 A6 에서 봇 표면부터 투입한다.
  * ja(일본어)는 2026-10-28 1단계(봇)로 투입했다 — 웹은 2단계(`i18n-ja-web.md`, 2026-10), 공개 콘텐츠는 3단계(`i18n-ja-seo.md`)에서 노출했다.
+ * es(스페인어, Discord `es-ES`·`es-419` → 내부 `es`)는 2026-12 1단계(봇) 투입 — 웹은 2단계(ONYU-346)에서 노출, 공개 3단계(ONYU-347).
  */
-export const TIER2_LOCALES = ['pt', 'ja'] as const;
+export const TIER2_LOCALES = ['pt', 'ja', 'es'] as const;
 
 /** 봇·웹이 지원하는 로케일 (DB user_setting.locale / guild_setting.locale varchar(5)) */
 export const SUPPORTED_LOCALES = [...TIER1_LOCALES, ...TIER2_LOCALES] as const;
 export type Tier1Locale = (typeof TIER1_LOCALES)[number]; // 'ko' | 'en'
-export type Tier2Locale = (typeof TIER2_LOCALES)[number]; // 'pt' | 'ja'
-export type SupportedLocale = Tier1Locale | Tier2Locale; // 'ko' | 'en' | 'pt' | 'ja'
+export type Tier2Locale = (typeof TIER2_LOCALES)[number]; // 'pt' | 'ja' | 'es'
+export type SupportedLocale = Tier1Locale | Tier2Locale; // 'ko' | 'en' | 'pt' | 'ja' | 'es'
 export const DEFAULT_LOCALE: SupportedLocale = 'en';
 
 /**
@@ -31,13 +32,14 @@ export const DEFAULT_LOCALE: SupportedLocale = 'en';
 export const TRANSLATION_FALLBACK_LOCALE: Tier1Locale = 'en';
 
 /**
- * 공개 콘텐츠(가이드·FAQ·랜딩) 경로가 존재할 수 있는 로케일. A8(2026-10)에 2군 pt, ja 는 3단계(2026-10, `i18n-ja-seo.md`)에 합류.
+ * 공개 콘텐츠(가이드·FAQ·랜딩) 경로가 존재할 수 있는 로케일. A8(2026-10)에 2군 pt, ja 는 3단계(2026-10, `i18n-ja-seo.md`), es 는 3단계(ONYU-347, 2026-12)에 합류.
  * 실제 라우트 노출은 항목별 콘텐츠 가용성으로 결정된다(apps/web/app/_public-content/content-access.ts).
  *
  * `[...TIER1_LOCALES, ...TIER2_LOCALES]` 로 파생하지 않는다 — 다음 2군 언어는 봇(1단계)부터 들어오고
  * 3단계 전까지 공개 콘텐츠가 없으므로, `WEB_EXPOSED_LOCALES` 와 같은 "단계 분리 장치" 역할을 이 상수가 계속 한다.
+ * es 는 1단계(봇)로 들어와 3단계(ONYU-347, 2026-12)에 공개 콘텐츠가 합류했다.
  */
-export const PUBLIC_CONTENT_LOCALES = ['ko', 'en', 'pt', 'ja'] as const;
+export const PUBLIC_CONTENT_LOCALES = ['ko', 'en', 'pt', 'ja', 'es'] as const;
 export type PublicContentLocale = (typeof PUBLIC_CONTENT_LOCALES)[number];
 
 /**
@@ -47,7 +49,7 @@ export type PublicContentLocale = (typeof PUBLIC_CONTENT_LOCALES)[number];
  */
 const LOCALE_ENDONYM_ENTRIES: { readonly [L in Tier1Locale]: string } & {
   readonly [L in Tier2Locale]?: string;
-} = { ko: '한국어', en: 'English', pt: 'Português', ja: '日本語' };
+} = { ko: '한국어', en: 'English', pt: 'Português', ja: '日本語', es: 'Español' };
 
 export const LOCALE_ENDONYMS: Readonly<Record<SupportedLocale, string>> = Object.fromEntries(
   SUPPORTED_LOCALES.map((locale) => [
@@ -73,12 +75,13 @@ export function isSupportedLocale(value: unknown): value is SupportedLocale {
  * 봇·api 는 SUPPORTED_LOCALES 전체를 쓴다.
  *
  * `TIER2_LOCALES` 로 파생하지 않는다 — 2군 중 웹 배선이 끝난 로케일만 둔다.
- * ja 는 2단계(`i18n-ja-web.md`, 2026-10)에서 합류했다.
+ * ja 는 2단계(`i18n-ja-web.md`, 2026-10)에서 합류했다. es 는 2단계(ONYU-346, 2026-12)에서 합류했다.
  */
 export const WEB_EXPOSED_LOCALES = [
   ...TIER1_LOCALES,
   'pt',
   'ja',
+  'es',
 ] as const satisfies readonly SupportedLocale[];
 export type WebExposedLocale = (typeof WEB_EXPOSED_LOCALES)[number];
 

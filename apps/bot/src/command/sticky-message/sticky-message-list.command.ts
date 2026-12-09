@@ -15,6 +15,8 @@ import { respondWithErrorNotice } from '../../common/util/interaction-response.u
     ko: '이 서버의 고정메세지 목록을 확인합니다',
     'pt-BR': 'Veja a lista de mensagens fixas deste servidor',
     ja: 'このサーバーの固定メッセージ一覧を確認',
+    'es-ES': 'Muestra la lista de mensajes fijos de este servidor',
+    'es-419': 'Muestra la lista de mensajes fijos de este servidor',
   },
   defaultMemberPermissions: PermissionFlagsBits.ManageGuild,
 })

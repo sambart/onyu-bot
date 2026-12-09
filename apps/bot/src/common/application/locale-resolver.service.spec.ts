@@ -118,6 +118,35 @@ describe('LocaleResolverService (bot)', () => {
     });
   });
 
+  describe('es 로케일 (i18n-es — Discord es-ES · es-419 → es)', () => {
+    it.each(['es-ES', 'es-419'])(
+      'Discord %s → es 로 매핑된다 (앞 2자 매핑, 코드 변경 없음)',
+      async (tag) => {
+        apiClient.getUserLocale.mockResolvedValue({ locale: null });
+
+        const result = await service.resolve('user-1', null, tag);
+
+        expect(result).toBe('es');
+      },
+    );
+
+    it('저장된 user locale ko + interaction es-419 → 저장값 ko 가 우선한다', async () => {
+      apiClient.getUserLocale.mockResolvedValue({ locale: 'ko' });
+
+      const result = await service.resolve('user-1', 'guild-1', 'es-419');
+
+      expect(result).toBe('ko');
+    });
+
+    it('저장된 user locale es → es 를 그대로 반환한다', async () => {
+      apiClient.getUserLocale.mockResolvedValue({ locale: 'es' });
+
+      const result = await service.resolve('user-1', 'guild-1', 'ko-KR');
+
+      expect(result).toBe('es');
+    });
+  });
+
   describe('getUserLocale 예외 흡수 (EC-RP-51 — 봇 커맨드 전체가 API 장애로 죽으면 안 됨)', () => {
     it('타임아웃/네트워크 오류 → 예외를 던지지 않고 2순위(interaction.locale)로 폴백한다', async () => {
       apiClient.getUserLocale.mockRejectedValue(new Error('ETIMEDOUT'));

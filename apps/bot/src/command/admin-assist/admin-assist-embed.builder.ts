@@ -3,6 +3,8 @@ import type {
   AdminAssistDiagnosis,
   AdminAssistDiagnosisStatus,
   AdminAssistExplanation,
+  AdminAssistFactAnswer,
+  AdminAssistFactNoteCode,
   AdminAssistFallback,
   AdminAssistGeneration,
   AdminAssistParameter,
@@ -65,6 +67,12 @@ const DIAGNOSIS_STATUS_ICON: Record<AdminAssistDiagnosisStatus, string> = {
 const SELF_CHECK_HINT_ICON = '👤';
 /** 서버가 내린 가이드 슬러그를 URL 에 넣기 전 형식 방어(소문자·숫자·하이픈만) */
 const GUIDE_SLUG_PATTERN = /^[a-z0-9-]+$/;
+/** 문서 근거 폴백(F-205) 노트 코드 → 봇 i18n 키. 미지 코드(BE/봇 버전 스큐)는 건너뛴다 */
+const FACT_NOTE_I18N_KEY = {
+  tier_server_pro: 'commands.adminAssistFactNoteTierServerPro',
+  tier_auri: 'commands.adminAssistFactNoteTierAuri',
+  audience_member: 'commands.adminAssistFactNoteAudienceMember',
+} as const satisfies Record<AdminAssistFactNoteCode, string>;
 /** 미검증 파라미터 값 표시 — removeUnvalidatedParameterField 가 같은 상수로 판정한다 */
 const PARAMETER_EMPTY_VALUE = '—';
 
@@ -90,11 +98,20 @@ export function buildAdminAssistEmbed(
   let settingsDeepLinkRelative: string | undefined;
   let guideLinkLine: string | undefined;
   let screenLinkRelative: string | undefined;
+  // ONYU-369(F-205) — 문서 근거 답변의 🔗 링크 줄(웹 절대 URL 이 될 상대경로) · 가이드 줄. 부재면 비어 Embed 가 바이트 동일하다.
+  let factLinkRelatives: string[] = [];
+  const factAnswer = response.fallback?.factAnswer;
+  const isFactAnswered = factAnswer?.state === 'answered';
 
   if (response.resultStatus === 'llm_error') {
     embed.setDescription(context.i18n.t(context.locale, 'commands.adminAssistError'));
   } else if (response.resultStatus === 'no_match' || response.resultStatus === 'rejected') {
     settingsDeepLinkRelative = applyFallback(embed, response.fallback, context);
+    if (factAnswer) {
+      const factParts = applyFactAnswer(embed, factAnswer, context);
+      factLinkRelatives = factParts.linkRelatives;
+      guideLinkLine = factParts.guideLinkLine;
+    }
     // F-136 — 멤버 미지정 거절에 병설된 순위 화면 안내는 폴백 뒤 부록 필드 + 🔗 링크 줄로 붙인다
     if (response.resultStatus === 'rejected' && response.screenGuide) {
       screenLinkRelative = applyScreenGuideAppendix(embed, response.screenGuide, context);
@@ -132,7 +149,8 @@ export function buildAdminAssistEmbed(
   // F-124 — 결정론 응답(deterministicKind)은 이미 지원 범위 · 후보를 안내하므로 💡 입력 안내를 생략한다.
   const deterministicKind =
     response.resultStatus === 'no_match' ? response.fallback?.deterministicKind : undefined;
-  if (response.resultStatus === 'no_match' && deterministicKind === undefined) {
+  // ONYU-369 — answered 는 한 번의 응답으로 답이 완결되므로 입력 안내도 생략한다(plan §2-12)
+  if (response.resultStatus === 'no_match' && deterministicKind === undefined && !isFactAnswered) {
     embed.addFields({
       name: CAPABILITY_HINT_FIELD_NAME,
       value: context.i18n.t(context.locale, 'commands.adminAssistCapabilityHint'),
@@ -151,6 +169,7 @@ export function buildAdminAssistEmbed(
 
   const extraLinkLines = [
     ...(settingsDeepLinkRelative ? [`${context.webUrl}${settingsDeepLinkRelative}`] : []),
+    ...factLinkRelatives.map((relative) => `${context.webUrl}${relative}`),
     ...(guideLinkLine ? [guideLinkLine] : []),
     ...(screenLinkRelative ? [`${context.webUrl}${screenLinkRelative}`] : []),
   ];
@@ -257,19 +276,30 @@ function applyExplanation(
       ),
     });
   }
-  if (explanation.guideSlug === null || !GUIDE_SLUG_PATTERN.test(explanation.guideSlug)) {
+  return buildGuideLinkLine(explanation.guideSlug, context);
+}
+
+/**
+ * 가이드 링크 1줄 — 슬러그가 없거나 형식이 틀리면 undefined. 설명 슬롯(F-094)과 문서 근거 폴백(F-205)이 함께 쓴다.
+ */
+function buildGuideLinkLine(
+  guideSlug: string | null,
+  context: AdminAssistEmbedContext,
+): string | undefined {
+  if (guideSlug === null || !GUIDE_SLUG_PATTERN.test(guideSlug)) {
     return undefined;
   }
-  // 공개 콘텐츠가 없는 로케일(2군)은 en 가이드로 접는다. pt·ja 는 공개 콘텐츠가 있어 `/pt`·`/ja`(웹 접두 정본
+  // 공개 콘텐츠가 없는 로케일(2군)은 en 가이드로 접는다. pt·ja·es 는 공개 콘텐츠가 있어 `/pt`·`/ja`·`/es`(웹 접두 정본
   // `public-locale-paths.ts` 와 같은 값 — 봇은 웹 모듈을 import 할 수 없어 표로 둔다, 비텍스트 경로)
   const localePrefix = pickLocale(toPublicContentLocale(parseLocale(context.locale)), {
     ko: '',
     en: '/en',
     pt: '/pt',
     ja: '/ja',
+    es: '/es',
   });
   return context.i18n.t(context.locale, 'commands.adminAssistGuideLink', {
-    url: `${context.webUrl}${localePrefix}/guides/${explanation.guideSlug}`,
+    url: `${context.webUrl}${localePrefix}/guides/${guideSlug}`,
   });
 }
 
@@ -443,8 +473,9 @@ function applyFallback(
 
   // F-018 — 지원 기능 목록(supportedExamples)은 별도 필드가 아니라 설명문에 함께 담는다
   // (전용 i18n 라벨을 새로 만들지 않기 위함 — followUpQueries 와는 의미가 달라 라벨 공유 금지).
+  // ONYU-369 — answered 이면 지원 예시 줄을 생략한다(웹과 같은 규칙, plan §2-12)
   const exampleLines =
-    fallback.supportedExamples.length > 0
+    fallback.supportedExamples.length > 0 && fallback.factAnswer?.state !== 'answered'
       ? fallback.supportedExamples.slice(0, MAX_BULLET_LINES).map((q) => `• ${q}`)
       : [];
   // F-ADMIN-ASSIST-087(A3 A+) — 서버가 "미지원 기능 요청 + 이력 기록 성공"을 판정했을 때만 1줄.
@@ -477,6 +508,40 @@ function applyFallback(
   // 🔒 suggestedAction 이 non-null 이면 서버가 조립해 준 딥링크를 그대로 쓴다 — 봇이 경로를
   // 조립하지 않는다(B5, endpoint-spec §10 #81 계승)
   return fallback.suggestedAction?.settingsDeepLink;
+}
+
+/**
+ * 문서 근거 폴백(F-ADMIN-ASSIST-205) — 첫 `screen` 링크의 단계 → 📍 필드, 노트 → 📌 필드. 링크 href 는 하단 🔗 줄로,
+ * 가이드는 기존 가이드 줄로 돌려준다. 문장은 전부 카탈로그 상수 · i18n 이다(모델 출력 아님).
+ */
+function applyFactAnswer(
+  embed: EmbedBuilder,
+  factAnswer: AdminAssistFactAnswer,
+  context: AdminAssistEmbedContext,
+): { linkRelatives: string[]; guideLinkLine: string | undefined } {
+  const screenSteps = factAnswer.links.find((link) => link.kind === 'screen')?.steps ?? [];
+  if (screenSteps.length > 0) {
+    embed.addFields({
+      name: `${SCREEN_STEPS_FIELD_ICON} ${context.i18n.t(context.locale, 'commands.adminAssistScreenStepsLabel')}`,
+      value: truncateField(screenSteps.map((step, index) => `${index + 1}. ${step}`).join('\n')),
+    });
+  }
+  const noteLines = factAnswer.notes
+    .filter((code): code is AdminAssistFactNoteCode => Object.hasOwn(FACT_NOTE_I18N_KEY, code))
+    .map((code) => `• ${context.i18n.t(context.locale, FACT_NOTE_I18N_KEY[code])}`);
+  if (noteLines.length > 0) {
+    embed.addFields({
+      name: `${SCREEN_NOTES_FIELD_ICON} ${context.i18n.t(context.locale, 'commands.adminAssistScreenNotesLabel')}`,
+      value: truncateField(noteLines.join('\n')),
+    });
+  }
+  return {
+    // 상대경로가 `/` 로 시작할 때만 링크로 인정한다 · `//` 프로토콜 상대 경로는 제외(웹 AdminAssistFactAnswerBlock 과 같은 기준)
+    linkRelatives: factAnswer.links
+      .map((link) => link.href)
+      .filter((href) => href.startsWith('/') && !href.startsWith('//')),
+    guideLinkLine: buildGuideLinkLine(factAnswer.guideSlug, context),
+  };
 }
 
 /** description 을 4096자 코드포인트 절단 + 초과 시 안내 라인 추가 */

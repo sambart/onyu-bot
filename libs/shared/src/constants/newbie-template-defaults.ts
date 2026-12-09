@@ -104,6 +104,31 @@ export const NEWBIE_TEMPLATE_DEFAULTS = defineLocaleTable<NewbieTemplateDefaults
     mocoScoring:
       '── Scoring ──\n🎮 {scorePerSession} pts/session · ⏱️ {scorePerMinute} pts/min · 🌱 {scorePerUnique} pts/unique\n⏳ Min {minCoPresence}m co-presence',
   },
+  es: {
+    missionTitle: '🧑‍🌾 Control de misiones de novatos',
+    missionHeader: '🧑‍🌾 Novatos (Total: {totalCount})',
+    missionItem:
+      '{mention} 🌱\n{startDate} ~ {endDate}\n{statusEmoji} {statusText} | Tiempo de juego: {playtime} | Partidas jugadas: {playCount}',
+    missionFooter: 'Última actualización: {updatedAt}',
+    // J2 육안 판정 결함 수정(2026-09-01, 안 (a) 승인) — Canvas COL_STATUS_W(70px) 폭에서
+    // "In Progress"/"Completed"가 2행/1행으로 잘렸다(레이아웃 무변경 원칙 하 문자열 단축으로 대응).
+    // Embed {status} 템플릿 변수와 공유되는 값이라 두 표면 모두 짧아진다 — 승인된 파급.
+    // ko는 절대 무변경. FAILED/LEFT는 이미 짧아 무변경.
+    statusMapping: {
+      IN_PROGRESS: { emoji: '🟡', text: 'Activo' },
+      COMPLETED: { emoji: '✅', text: 'Completado' },
+      FAILED: { emoji: '❌', text: 'Fallido' },
+      LEFT: { emoji: '🚪', text: 'Salió' },
+    },
+    mocoTitle: '🏆 Clasificación de la caza de retoños',
+    mocoBody:
+      '**TOP {rank} — {hunterName} 🌱**\n**🏆 {score} pts**\n⏱️ {totalMinutes} m · 🎮 {sessionCount} sesiones · 🌱 {uniqueNewbieCount} novatos\n\n{mocoList}',
+    mocoItem: '🌱 **{newbieName}** — {minutes} m ({sessions} sesiones)',
+    mocoFooter: 'Página {currentPage}/{totalPages} | Actualización automática cada {interval} m',
+    mocoFooterNoInterval: 'Página {currentPage}/{totalPages}',
+    mocoScoring:
+      '── Puntuación ──\n🎮 {scorePerSession} pts/sesión · ⏱️ {scorePerMinute} pts/min · 🌱 {scorePerUnique} pts/único\n⏳ Mín. {minCoPresence} m de presencia simultánea',
+  },
   ja: {
     missionTitle: '🧑‍🌾 新人ミッションチェック',
     missionHeader: '🧑‍🌾 新人メンバー (合計: {totalCount}名)',
@@ -175,6 +200,7 @@ export const MISSION_COMPLETE_ALLOWED_VARS = [
 export const NEWBIE_COMPLETE_TEMPLATE_DEFAULTS = defineLocaleTable<string>({
   ko: '🎉 {mention} 님이 신입 미션을 완료했어요! ({playtime} · {playCount}회)',
   en: '🎉 {mention} completed the newbie mission! ({playtime} · {playCount} plays)',
+  es: '🎉 ¡{mention} completó la misión de novato! ({playtime} · {playCount} partidas)',
   ja: '🎉 {mention}が新人ミッションを完了しました！ ({playtime} · {playCount}回)',
   pt: '🎉 {mention} concluiu a missão de novato! ({playtime} · {playCount} partidas)',
 });

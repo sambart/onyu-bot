@@ -28,6 +28,12 @@ export const LEVEL_ANNOUNCE_STRINGS = defineLocaleTable<LevelAnnounceStringTable
     defaultLineWithRole: '{user} reached level {level}! 🎁 {role}',
     truncationSuffix: '…and {count} more leveled up',
   },
+  es: {
+    title: '🎉 Subida de nivel',
+    defaultLine: '¡{user} alcanzó el nivel {level}!',
+    defaultLineWithRole: '¡{user} alcanzó el nivel {level}! 🎁 {role}',
+    truncationSuffix: '…y {count} más subieron de nivel',
+  },
   pt: {
     title: '🎉 Subiu de nível',
     defaultLine: '{user} alcançou o nível {level}!',

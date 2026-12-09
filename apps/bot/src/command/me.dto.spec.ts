@@ -17,7 +17,12 @@ import 'reflect-metadata';
 import { ReflectMetadataProvider } from '@discord-nestjs/core';
 import { describe, expect, it } from 'vitest';
 
-import { MeCommandDto, MeViewOption } from './me.dto';
+import {
+  ME_CARD_PERIOD_DAYS_BY_OPTION,
+  MeCardPeriodOption,
+  MeCommandDto,
+  MeViewOption,
+} from './me.dto';
 
 interface RawChoiceEntry {
   value: MeViewOption;
@@ -60,5 +65,108 @@ describe('MeCommandDto — view 옵션 @Choice 로컬라이제이션', () => {
     expect(MeViewOption.Recap).toBe('recap');
     expect(choices['Badges']?.value).toBe(MeViewOption.Badges);
     expect(MeViewOption.Badges).toBe('badges');
+  });
+});
+
+interface RawPeriodChoiceEntry {
+  value: MeCardPeriodOption;
+  nameLocalizations?: { ko?: string };
+}
+
+interface RawParamMetadata {
+  name: string;
+  required?: boolean;
+  type?: unknown;
+  description?: string;
+  nameLocalizations?: Record<string, string>;
+  descriptionLocalizations?: Record<string, string>;
+}
+
+describe('MeCommandDto — period 옵션(ONYU-358 카드 기간)', () => {
+  const metadataProvider = new ReflectMetadataProvider();
+  const MAX_DESCRIPTION_LENGTH = 100;
+
+  function readChoices(): Record<string, RawPeriodChoiceEntry> {
+    return metadataProvider.getChoiceDecoratorMetadata(MeCommandDto, 'period') as Record<
+      string,
+      RawPeriodChoiceEntry
+    >;
+  }
+
+  function readParam(): RawParamMetadata {
+    return metadataProvider.getParamDecoratorMetadata(
+      MeCommandDto,
+      'period',
+    ) as unknown as RawParamMetadata;
+  }
+
+  it('choice 표시명(key)이 영어(15 days / 30 days / 90 days / 1 year) 순서다', () => {
+    expect(Object.keys(readChoices())).toEqual(['15 days', '30 days', '90 days', '1 year']);
+  });
+
+  it('각 choice 에 ko nameLocalizations 가 15일 / 30일 / 90일 / 1년으로 설정되어 있다', () => {
+    const choices = readChoices();
+
+    expect(choices['15 days']?.nameLocalizations?.ko).toBe('15일');
+    expect(choices['30 days']?.nameLocalizations?.ko).toBe('30일');
+    expect(choices['90 days']?.nameLocalizations?.ko).toBe('90일');
+    expect(choices['1 year']?.nameLocalizations?.ko).toBe('1년');
+  });
+
+  it('choice 값은 문자열 15d / 30d / 90d / 1y 이고 MeCardPeriodOption 과 일치한다', () => {
+    const choices = readChoices();
+
+    expect(choices['15 days']?.value).toBe(MeCardPeriodOption.Days15);
+    expect(choices['30 days']?.value).toBe(MeCardPeriodOption.Days30);
+    expect(choices['90 days']?.value).toBe(MeCardPeriodOption.Days90);
+    expect(choices['1 year']?.value).toBe(MeCardPeriodOption.Year1);
+    expect(Object.values(MeCardPeriodOption)).toEqual(['15d', '30d', '90d', '1y']);
+  });
+
+  it('choice 값 → 일수 맵이 15 · 30 · 90 · 365 다(1년 = 365)', () => {
+    expect(ME_CARD_PERIOD_DAYS_BY_OPTION).toEqual({ '15d': 15, '30d': 30, '90d': 90, '1y': 365 });
+  });
+
+  it('옵션 이름은 period(ko 기간), 선택 사항, 문자열 타입이다', () => {
+    const param = readParam();
+
+    expect(param.name).toBe('period');
+    expect(param.nameLocalizations?.ko).toBe('기간');
+    expect(param.required).toBe(false);
+  });
+
+  it('옵션 설명(기본 · ko · pt-BR · ja · es-ES · es-419)이 모두 있고 100자 이하다', () => {
+    const param = readParam();
+    const descriptions = [
+      param.description,
+      ...['ko', 'pt-BR', 'ja', 'es-ES', 'es-419'].map(
+        (locale) => param.descriptionLocalizations?.[locale],
+      ),
+    ];
+
+    for (const description of descriptions) {
+      expect(description).toBeDefined();
+      expect(description?.length).toBeGreaterThanOrEqual(1);
+      expect(description?.length).toBeLessThanOrEqual(MAX_DESCRIPTION_LENGTH);
+    }
+  });
+
+  it('라벨 · 옵션 설명 · choice 이름 어디에도 상품명(Auri)이 없다(N8 — 안내 문구에서만 언급)', () => {
+    const param = readParam();
+    const choices = readChoices();
+    const exposed = [
+      param.name,
+      param.description ?? '',
+      ...Object.values(param.nameLocalizations ?? {}),
+      ...Object.values(param.descriptionLocalizations ?? {}),
+      ...Object.keys(choices),
+      ...Object.values(choices).map((choice) => choice.nameLocalizations?.ko ?? ''),
+    ];
+
+    for (const text of exposed) {
+      expect(text.toLowerCase(), text).not.toContain('auri');
+      expect(text.toLowerCase(), text).not.toContain('premium');
+      expect(text, text).not.toContain('프리미엄');
+    }
   });
 });

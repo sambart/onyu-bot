@@ -304,6 +304,12 @@ export const MESSAGE_CODE = {
   /** 리모델링 연산 계획인데 리모델링 스위치가 꺼짐(422). E14. params 없음 */
   ERR_SERVER_BUILD_REMODEL_DISABLED: 'ERR_SERVER_BUILD_REMODEL_DISABLED',
 
+  // ── 서버 구조 역할 권한 · 위계 설계 (ONYU-367, G2-5 PR-7 — E14 · E16) ──
+  /** 역할 연산이 든 계획인데 역할 권한 스위치가 꺼짐(422). E14. params 없음 — 새로 설계 유도 */
+  ERR_SERVER_BUILD_ROLE_PERMISSION_DISABLED: 'ERR_SERVER_BUILD_ROLE_PERMISSION_DISABLED',
+  /** 활성 역할 연산이 든 계획은 아직 승인할 수 없음(422 — 스위치 무관, claim 전). E16. params 없음 */
+  ERR_SERVER_BUILD_ROLE_APPLY_NOT_AVAILABLE: 'ERR_SERVER_BUILD_ROLE_APPLY_NOT_AVAILABLE',
+
   // ── report-intake 신고·권리침해 웹 접수 (공개 3종은 전역 네임스페이스 충돌 회피용 REPORT_INTAKE_ 접두) ──
   /** 폼 토큰 누락·위조·형식 오류·만료(400). params 없음 */
   REPORT_INTAKE_TOKEN_INVALID: 'REPORT_INTAKE_TOKEN_INVALID',

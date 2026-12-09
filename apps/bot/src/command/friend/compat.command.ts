@@ -29,6 +29,8 @@ const AVATAR_SIZE = 128;
     ko: '멤버와 오늘의 랜덤 궁합을 카드로 보여줍니다',
     'pt-BR': 'Mostra o cartão de match aleatório do dia com um membro',
     ja: 'メンバーとの今日のランダム相性占いをカードで表示',
+    'es-ES': 'Muestra la tarjeta de compatibilidad aleatoria del día con un miembro',
+    'es-419': 'Muestra la tarjeta de compatibilidad aleatoria del día con un miembro',
   },
 })
 @Injectable()

@@ -31,6 +31,10 @@ import { buildAdminAssistEmbed } from './admin-assist-embed.builder';
     ko: 'AI 에게 서버 설정·활동 분석을 물어봅니다 (관리자 전용)',
     'pt-BR': 'Pergunte à IA sobre configurações e análise de atividade do servidor (só admins)',
     ja: 'サーバー設定やアクティビティ分析についてAIに質問（管理者限定）',
+    'es-ES':
+      'Pregunta a la IA sobre la configuración y la actividad del servidor (solo administradores)',
+    'es-419':
+      'Pregunta a la IA sobre la configuración y la actividad del servidor (solo administradores)',
   },
   defaultMemberPermissions: PermissionFlagsBits.ManageGuild,
 })

@@ -31,12 +31,16 @@ export type PlusBadgeGrade = 1 | 2 | 3 | 4;
 
 /** 렌더 적용값(저장 ∩ 해금 ∩ 카탈로그). HTTP 응답 계약 아님 — API 내부 렌더 입력. */
 export interface AppliedDisplayPerks {
+  /** 배지 칩을 그리는지. false 이면 `badgeGrade` 는 항상 null. */
+  isBadgeShown: boolean;
+  /** `isBadgeShown` 일 때만 의미 — null 이면 등급 없는 `Auri` 칩(결제 구독 기간 없는 해금자). */
   badgeGrade: PlusBadgeGrade | null;
   titleKey: PlusTitleKey | null;
 }
 
 /** 표시 혜택 없음 — 비해금·실패 격리 시 렌더 입력 기본값. */
 export const NO_DISPLAY_PERKS: Readonly<AppliedDisplayPerks> = Object.freeze({
+  isBadgeShown: false,
   badgeGrade: null,
   titleKey: null,
 });

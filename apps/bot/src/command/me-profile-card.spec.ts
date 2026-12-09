@@ -2,7 +2,11 @@ import type { MeProfileResponse } from '@onyu/bot-api-client';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { BotI18nService } from '../common/application/bot-i18n.service';
-import { buildProfileCardReply, buildProfileStatsLine } from './me-profile-card';
+import {
+  buildProfileCardReply,
+  buildProfileStatsLine,
+  shouldNotifyLockedPeriod,
+} from './me-profile-card';
 
 /** 12시간 30분 */
 const VOICE_SEC = 12 * 3600 + 30 * 60;
@@ -63,5 +67,43 @@ describe('me-profile-card — 텍스트 요약 수치(ONYU-286)', () => {
     });
 
     expect(line).toBe('음성 45분 · 뱃지 0개');
+  });
+});
+
+describe('shouldNotifyLockedPeriod — 잠긴 카드 기간 안내 판정(ONYU-358 R10)', () => {
+  it.each([
+    [90, 30],
+    [365, 30],
+  ])('요청 %i일인데 무료 상한(30)으로 내려왔으면 안내한다', (requested, applied) => {
+    expect(shouldNotifyLockedPeriod(requested, applied)).toBe(true);
+  });
+
+  it.each([
+    [90, 90],
+    [365, 365],
+  ])('요청 %i일이 그대로 적용됐으면(해금) 안내하지 않는다', (requested, applied) => {
+    expect(shouldNotifyLockedPeriod(requested, applied)).toBe(false);
+  });
+
+  it.each([
+    [15, 15],
+    [30, 30],
+  ])('요청 %i일(무료 범위)이 그대로 적용되면 안내하지 않는다', (requested, applied) => {
+    expect(shouldNotifyLockedPeriod(requested, applied)).toBe(false);
+  });
+
+  it.each([
+    [90, 15],
+    [365, 15],
+    [30, 15],
+  ])(
+    '요청 %i일인데 적용이 15일이면(레이아웃 B · 기간을 모르는 구 API) 안내하지 않는다',
+    (requested, applied) => {
+      expect(shouldNotifyLockedPeriod(requested, applied)).toBe(false);
+    },
+  );
+
+  it('요청이 적용보다 작으면(비정상 응답) 안내하지 않는다', () => {
+    expect(shouldNotifyLockedPeriod(15, 30)).toBe(false);
   });
 });

@@ -14,6 +14,8 @@ export class CompatCommandDto {
       ko: '오늘의 궁합을 볼 멤버',
       'pt-BR': 'Membro para ver o match do dia',
       ja: '今日の相性を見るメンバー',
+      'es-ES': 'Miembro con quien ver la compatibilidad de hoy',
+      'es-419': 'Miembro con quien ver la compatibilidad de hoy',
     },
     required: true,
     type: ParamType.USER,

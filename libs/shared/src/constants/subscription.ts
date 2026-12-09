@@ -35,6 +35,7 @@ export const PLUS_BADGE_GRADE_MIN_MONTHS: Readonly<Record<PlusBadgeGrade, number
 export const PLUS_BADGE_GRADE_LABEL = defineLocaleTable<Record<PlusBadgeGrade, string>>({
   ko: { 1: '브론즈', 2: '실버', 3: '골드', 4: '플래티넘' },
   en: { 1: 'Bronze', 2: 'Silver', 3: 'Gold', 4: 'Platinum' },
+  es: { 1: 'Bronce', 2: 'Plata', 3: 'Oro', 4: 'Platino' },
   pt: { 1: 'Bronze', 2: 'Prata', 3: 'Ouro', 4: 'Platina' },
   ja: { 1: 'ブロンズ', 2: 'シルバー', 3: 'ゴールド', 4: 'プラチナ' },
 });
@@ -60,6 +61,16 @@ export const PLUS_TITLE_LABEL = defineLocaleTable<Record<PlusTitleKey, string>>(
     ember: 'Ember Keeper',
     spotlight: 'Main Character',
     pathfinder: 'Pathfinder',
+  },
+  es: {
+    stargazer: 'Observador de estrellas',
+    lighthouse: 'Guardián del faro',
+    navigator: 'Navegante',
+    wanderer: 'Vagabundo',
+    maestro: 'Maestro',
+    ember: 'Guardián del rescoldo',
+    spotlight: 'Protagonista',
+    pathfinder: 'Pionero',
   },
   pt: {
     stargazer: 'Olhar Estelar',
@@ -93,6 +104,16 @@ export const LOOKBACK_WINDOW_DAYS = {
   // 365 x 5 근사 — 윤년 1일 차이는 "최근 5년" 정책 문구 범위 안
   max: 1825,
 } as const;
+
+/**
+ * `/미` 카드 기간 선택지(일) — ONYU-358. 첫 값(15)이 기본(옵션 미지정).
+ * my 웹 조회 축(`LOOKBACK_WINDOW_DAYS.free` 90)과 **다른 축**이다 — 재사용 금지.
+ */
+export const ME_CARD_PERIOD_DAY_OPTIONS = [15, 30, 90, 365] as const;
+export type MeCardPeriodDays = (typeof ME_CARD_PERIOD_DAY_OPTIONS)[number];
+
+/** `/미` 카드 기간 상한(일) — 무료 30 · Auri(plus) 365. 정책: docs/specs/premium-policy.md §5 */
+export const ME_CARD_PERIOD_MAX_DAYS = { free: 30, plus: 365 } as const;
 
 /** 관리자 comp/test 부여 기간 상한(일). U9b D2 (a) 확정 2026-11-06 — 연장은 새 requestId 로 재부여. */
 export const ADMIN_COMP_GRANT_MAX_DAYS = 30;

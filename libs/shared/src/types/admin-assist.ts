@@ -196,6 +196,37 @@ export interface AdminAssistFallback {
    * 옵셔널 — 부재 = 종전 응답(구버전 세션 복원 스냅샷 · LLM 경로 · 구버전 서버)이며 종전 폴백 렌더를 쓴다.
    */
   deterministicKind?: AdminAssistDeterministicKind;
+  /**
+   * ONYU-369(F-ADMIN-ASSIST-205) — 문서 근거 폴백 스위치가 이 표면에 적용돼 3상태 답변이 검증을 통과했을 때만 존재한다.
+   * 그 외(스위치 off · 표면 미적용 · 강등)에는 키 자체가 없다 — 구버전 웹 · 봇은 무시하고 `generatedGuidance` 렌더를 유지한다.
+   */
+  factAnswer?: AdminAssistFactAnswer;
+}
+
+/** ONYU-369 — 사실 시트 근거 답변 상태. `unknown` 은 근거가 없다는 뜻이며 서버는 링크 · 노트를 조립하지 않는다. */
+export type AdminAssistFactAnswerState = 'answered' | 'unsupported' | 'unknown';
+
+/** ONYU-369 — 서버가 판정만 내리는 노트 코드(문구는 웹 · 봇 i18n 이 렌더). */
+export type AdminAssistFactNoteCode = 'tier_server_pro' | 'tier_auri' | 'audience_member';
+
+/** ONYU-369 — 사실이 가리키는 카탈로그 항목에서 서버가 조립한 링크(LLM 미생성). */
+export interface AdminAssistFactLink {
+  kind: 'setting' | 'screen';
+  /** 카탈로그 title 파생(요청 locale) */
+  title: string;
+  /** locale 접두 없는 상대 경로(`/` 시작) — guildId 치환 완료 */
+  href: string;
+  /** screen 만 — 카탈로그 화면 단계(0~3). setting 은 빈 배열 */
+  steps: string[];
+}
+
+/** ONYU-369 — 사실 시트 근거 답변의 서버 조립 결과. */
+export interface AdminAssistFactAnswer {
+  state: AdminAssistFactAnswerState;
+  /** 0~2개 */
+  links: AdminAssistFactLink[];
+  guideSlug: string | null;
+  notes: AdminAssistFactNoteCode[];
 }
 
 /** F-ADMIN-ASSIST-124 — 결정론 짧은 입력 응답 유형 */
