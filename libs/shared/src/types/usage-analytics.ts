@@ -47,6 +47,7 @@ export type ReferrerGroup = (typeof REFERRER_GROUPS)[number];
  * · `demo_assist_chip` = ONYU-190(`/demo` 모의 어시스턴트 추천 칩 클릭)
  * · `hero_desc_{a|b}_view` / `hero_desc_{a|b}_invite` = ONYU-320(영어 히어로 설명문 변형 노출 · 변형별 초대 클릭 —
  *   `cta_invite_click` 과 별개로 함께 발화. 스위치 off 면 발화하지 않는다).
+ * · `setup_reach` / `faq_reach` = ONYU-333(랜딩 설정 안내 · FAQ 섹션 도달 — 페이지 뷰당 최대 1회, 식별자 없음).
  */
 export const LANDING_EVENT_TYPES = [
   'cta_invite_click',
@@ -61,6 +62,8 @@ export const LANDING_EVENT_TYPES = [
   'hero_desc_b_view',
   'hero_desc_a_invite',
   'hero_desc_b_invite',
+  'setup_reach',
+  'faq_reach',
 ] as const;
 export type LandingEventType = (typeof LANDING_EVENT_TYPES)[number];
 
@@ -89,8 +92,8 @@ export interface LandingEventDto {
 }
 
 /**
- * 랜딩 공개 스탯 스냅샷(F-WEB-024) — 길드 수는 의도적으로 포함하지 않는다
- * (소셜 프루프 역효과 — 계획 landing-live-stats.md §2.2).
+ * 랜딩 공개 스탯 스냅샷(F-WEB-024). 서버 수(`activeGuildCount`)는 ONYU-333(2026-12-09)에서 추가했다 —
+ * 종전 "길드 수 미노출"(계획 landing-live-stats.md §2.2)의 재검토 트리거(100+)를 넘었기 때문이다.
  */
 export interface LandingStatsDto {
   /** 누적 음성 활동 초(전 길드 합, GLOBAL 센티널 제외) */
@@ -99,6 +102,11 @@ export interface LandingStatsDto {
   voiceSecondsPerSecond: number;
   /** 활성·비봇 멤버 수(전 길드 합) */
   activeMemberCount: number;
+  /**
+   * 봇이 들어가 있는 서버 수 — `guild_directory.isBotActive = true` 행 수(탈퇴 제외, ONYU-333).
+   * 배포 전 캐시 스냅샷에는 없을 수 있어 선택 필드다 — 없으면 웹은 그 칸을 그리지 않는다.
+   */
+  activeGuildCount?: number;
   /** 스냅샷 산출 시각(ISO 8601 UTC) — 클라이언트가 경과시간 보정에 사용 */
   capturedAt: string;
 }
