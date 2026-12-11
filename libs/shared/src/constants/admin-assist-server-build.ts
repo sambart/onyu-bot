@@ -3,6 +3,7 @@ import type {
   AdminAssistBuildMode,
   AdminAssistBuildOpRevertStatus,
   AdminAssistBuildOpStatus,
+  AdminAssistBuildProtectionReason,
   AdminAssistBuildStatus,
   ServerBuildApplyStatus,
   ServerBuildFailureCode,
@@ -14,6 +15,10 @@ import type {
   ServerBuildRemodelExcludeReason,
   ServerBuildRemodelOpKind,
   ServerBuildRemodelRiskKind,
+  ServerBuildRestoreChoice,
+  ServerBuildRestoreRiskKind,
+  ServerBuildRestoreUnrestorableReason,
+  ServerBuildRevertDerivedKeepReason,
   ServerBuildRevertFailReason,
   ServerBuildRevertKeepReason,
   ServerBuildRiskKind,
@@ -75,6 +80,7 @@ export const SERVER_BUILD_WIRING_TARGETS = [
   'auto_channel_entry',
   'welcome_channel',
   'weekly_report_channel',
+  'admin_log_channel',
 ] as const satisfies readonly ServerBuildWiringTarget[];
 
 export const ADMIN_ASSIST_BUILD_OP_STATUSES = [
@@ -144,9 +150,10 @@ export const ADMIN_ASSIST_BUILD_ADOPTION_SKEW_MS = 5_000;
 // ───────────── 서버 구조 설계 · 미리보기(ONYU-199, PR-2) ─────────────
 
 /**
- * 연산 원장 `opKind`(`varchar(24)`) 값 집합 — 추가(`create`) + 리모델링 4종(ONYU-318 PR-2/3 에서 개방). 접근 프리셋은
- * 별도 연산이 아니라 `create` 의 `params`(역할 대상 overwrite)로 컴파일된다. **게이트 개방 지점** — 이 집합이 원장 INSERT ·
- * 되돌리기 후보 쿼리의 화이트리스트이며, 리모델링 연산의 승인(E16)은 리모델링 스위치 ∧ 적용 스위치가 둘 다 켜져야 통과한다.
+ * 연산 원장 `opKind`(`varchar(24)`) 값 집합 — 추가(`create`) + 리모델링 4종(ONYU-318) + 역할 2종(ONYU-375). 접근 프리셋은
+ * 별도 연산이 아니라 `create` 의 `params`(역할 대상 overwrite)로 컴파일된다. 이 집합은 원장 INSERT 의 화이트리스트(저장
+ * 필터)이며 "되돌릴 수 있는 종류" 가 아니다 — 그 의미는 `ADMIN_ASSIST_BUILD_REVERTIBLE_OP_KINDS`. 역할 연산의 승인(E16)은
+ * 적용 · 리모델링 · 역할 권한 스위치가 모두 켜져야 통과한다.
  */
 export const ADMIN_ASSIST_BUILD_OP_KINDS = [
   'create',
@@ -154,11 +161,25 @@ export const ADMIN_ASSIST_BUILD_OP_KINDS = [
   'move',
   'set_access',
   'archive',
-] as const;
+  'role_permission',
+  'role_reorder',
+] as const satisfies readonly ServerBuildPlanOpKind[];
 
 /**
- * plan(저장 `plan.ops` · 미리보기 항목) 연산 어휘(ONYU-272 R16) — 영속 원장 허용값(`ADMIN_ASSIST_BUILD_OP_KINDS`)과
- * 분리한다. 리모델링 연산은 ONYU-318 PR-2/3 부터 원장에도 들어간다(`ADMIN_ASSIST_BUILD_OP_KINDS` 가 4종을 포함).
+ * 되돌리기(E20) 후보가 될 수 있는 원장 `opKind` — 추가 1 + 리모델링 4. 역할 연산(권한 · 위계)은 E20 이 건드리지 않고
+ * 30일 권한 복구가 맡는다(R2). 후보 쿼리 · 후보 건수 · 이력 집계는 이 집합만 쓴다.
+ */
+export const ADMIN_ASSIST_BUILD_REVERTIBLE_OP_KINDS = [
+  'create',
+  'rename',
+  'move',
+  'set_access',
+  'archive',
+] as const satisfies readonly ServerBuildPlanOpKind[];
+
+/**
+ * plan(저장 `plan.ops` · 미리보기 항목) 연산 어휘(ONYU-272 R16) — 원장 허용값(`ADMIN_ASSIST_BUILD_OP_KINDS`)과 지금은
+ * 같은 7종이다. 리모델링은 ONYU-318, 역할 연산은 ONYU-375 부터 원장에도 들어간다.
  */
 export const ADMIN_ASSIST_BUILD_PLAN_OP_KINDS = [
   'create',
@@ -329,6 +350,17 @@ export const ADMIN_ASSIST_BUILD_EXCLUSION_REASONS = [
   ...ADMIN_ASSIST_BUILD_REMODEL_EXCLUSION_REASONS,
 ] as const;
 
+/**
+ * Onyu 가 멤버에게 자동으로 주고 빼는 역할의 보호 사유(ONYU-375 N8) — 이 역할에는 권한 켜기 연산을 만들지 않는다.
+ * 관리자가 지정하는 열람 역할(`onyu_viewer_role`)은 Onyu 가 주지 않으므로 넣지 않는다. 여러 사유가 있으면 앞선 값을 표시한다.
+ */
+export const ADMIN_ASSIST_BUILD_ONYU_GRANTED_ROLE_REASONS = [
+  'onyu_level_reward',
+  'onyu_newbie_role',
+  'onyu_role_panel',
+  'onyu_inactive_role',
+] as const satisfies readonly AdminAssistBuildProtectionReason[];
+
 // ───────────── 서버 구조 적용(ONYU-209, G2-5 PR-3) ─────────────
 
 /** E17 · E19 응답의 빌드 상태(`previewed` · `reverting` · `reverted` 제외). */
@@ -347,7 +379,7 @@ export const ADMIN_ASSIST_BUILD_PROGRESS_STATUSES = [
   'reverted',
 ] as const satisfies readonly ServerBuildProgressStatus[];
 
-/** 원장 `reasonCode` 실행 사유 13값 — 제외 사유 어휘는 `ADMIN_ASSIST_BUILD_EXCLUSION_REASONS` 를 그대로 재사용한다. */
+/** 원장 `reasonCode` 실행 사유 15값 — 제외 사유 어휘는 `ADMIN_ASSIST_BUILD_EXCLUSION_REASONS` 를 그대로 재사용한다. */
 export const ADMIN_ASSIST_BUILD_OP_RUN_REASONS = [
   'forbidden',
   'limit_or_invalid',
@@ -362,6 +394,8 @@ export const ADMIN_ASSIST_BUILD_OP_RUN_REASONS = [
   'base_changed',
   'guard_indeterminate',
   'partial_applied',
+  'holder_appeared',
+  'admin_holder_zero',
 ] as const satisfies readonly ServerBuildOpRunReason[];
 
 /** 헤더 `failureCode` 8값 — 정상 종결은 NULL. */
@@ -414,6 +448,14 @@ export const ADMIN_ASSIST_BUILD_REVERT_KEEP_REASONS = [
   'target_gone',
   'lockout_prevented',
 ] as const satisfies readonly ServerBuildRevertKeepReason[];
+
+/**
+ * 응답 전용 파생 남김 사유 — 저장하지 않으므로 `ADMIN_ASSIST_BUILD_REVERT_KEEP_REASONS`(원장 화이트리스트)에 넣지 않는다.
+ * 역할 연산은 E20 후보가 아니라, `reverting` · `reverted` 빌드 응답에서 `kept` + 이 사유로 보인다(ONYU-375 R13).
+ */
+export const ADMIN_ASSIST_BUILD_REVERT_DERIVED_KEEP_REASONS = [
+  'use_permission_restore',
+] as const satisfies readonly ServerBuildRevertDerivedKeepReason[];
 
 /** 되돌리기 실패 사유 2값 — Discord 삭제 호출 거절(권한 부족 · 요청 거부)의 분류. */
 export const ADMIN_ASSIST_BUILD_REVERT_FAIL_REASONS = [
@@ -482,8 +524,8 @@ export const SERVER_BUILD_REMODEL_UNNAMED_LABELS: Readonly<Record<Tier1Locale, s
 // ───────────── 서버 구조 역할 권한 · 위계 설계(ONYU-367, G2-5 PR-7) ─────────────
 
 /**
- * 역할 연산 2종(권한 비트 · 위계). `ADMIN_ASSIST_BUILD_PLAN_OP_KINDS` 에는 들어 있지만 원장 허용값
- * (`ADMIN_ASSIST_BUILD_OP_KINDS`)에는 **없다** — 적용 · 복구는 PR-8 이 함께 개방한다(F-203 이중 방어).
+ * 역할 연산 2종(권한 비트 · 위계). 원장 허용값(`ADMIN_ASSIST_BUILD_OP_KINDS`)에는 ONYU-375 PR-1 부터 들어
+ * 있지만 되돌리기 후보(`ADMIN_ASSIST_BUILD_REVERTIBLE_OP_KINDS`)에는 **없다**. 적용 승인(E16)은 마지막 PR 까지 거절한다(I-P1).
  */
 export const ADMIN_ASSIST_BUILD_ROLE_OP_KINDS = [
   'role_permission',
@@ -637,3 +679,32 @@ export const ADMIN_ASSIST_BUILD_PERMISSION_GROUPS = {
   ],
   advanced: ['Administrator', 'UseApplicationCommands', 'UseExternalApps'],
 } as const satisfies Record<AdminAssistBuildPermissionGroupId, readonly string[]>;
+
+// ───────────── 30일 권한 복구(ONYU-375 PR-8 — 모듈 C) ─────────────
+
+/** 복구 위험 종류 — `snapshot` 선택 항목마다 확인 집합에 오른다. 역할 위험(`SERVER_BUILD_ROLE_RISK_KINDS`)과 따로 둔다. */
+export const SERVER_BUILD_RESTORE_RISK_KINDS = [
+  'restore_overwrites_manual_change',
+] as const satisfies readonly ServerBuildRestoreRiskKind[];
+
+/** 충돌 선택 3값 — 채널 접근의 `snapshot` 은 API 가 400 으로 거절한다. */
+export const SERVER_BUILD_RESTORE_CHOICES = [
+  'default',
+  'snapshot',
+  'skip',
+] as const satisfies readonly ServerBuildRestoreChoice[];
+
+/** E23 `choices` 최대 건수. */
+export const SERVER_BUILD_RESTORE_MAX_CHOICES = 60;
+
+/** 복구 불가 사유 8값 — 웹 i18n 키의 정본. */
+export const SERVER_BUILD_RESTORE_UNRESTORABLE_REASONS = [
+  'needs_review',
+  'unreadable',
+  'target_missing',
+  'base_missing',
+  'forbidden_bit',
+  'excluded',
+  'archive_move_stays',
+  'snapshot_missing',
+] as const satisfies readonly ServerBuildRestoreUnrestorableReason[];

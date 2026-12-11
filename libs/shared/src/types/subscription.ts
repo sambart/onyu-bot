@@ -60,7 +60,9 @@ export type PremiumFeatureKey =
   /** U10 · F-SUB-049 — 서버 레벨 리더보드 Plus 하이라이트(이름 강조 + Plus 칩) */
   | 'personal.leaderboard.highlight'
   /** ONYU-358 — `/미` 카드 기간 90일 · 1년 선택(무료는 15 · 30일) */
-  | 'personal.card.period';
+  | 'personal.card.period'
+  /** ONYU-361 — `/미` 카드 구성 프리셋 선택(기본 구성은 무료) */
+  | 'personal.card.layout';
 
 /** `PremiumFeatureKey` → { scope, requiredTier } 단일 출처. 잠금 배지가 "Auri/Server Pro" 중 무엇을 표시할지 이 값으로 결정한다. */
 export const PREMIUM_FEATURE_CATALOG: Record<
@@ -81,6 +83,7 @@ export const PREMIUM_FEATURE_CATALOG: Record<
   'personal.ai.quota': { scope: 'user', requiredTier: 'plus' },
   'personal.leaderboard.highlight': { scope: 'user', requiredTier: 'plus' },
   'personal.card.period': { scope: 'user', requiredTier: 'plus' },
+  'personal.card.layout': { scope: 'user', requiredTier: 'plus' },
 };
 
 /**

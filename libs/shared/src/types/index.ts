@@ -80,6 +80,7 @@ export type {
   ServerBuildAccessSummary,
   ServerBuildActiveBuild,
   ServerBuildActorSummary,
+  ServerBuildAllowedRoleNote,
   ServerBuildApplyAccepted,
   ServerBuildApplyStatus,
   ServerBuildApproveRequest,
@@ -124,9 +125,22 @@ export type {
   ServerBuildRemodelOpKind,
   ServerBuildRemodelRiskKind,
   ServerBuildRequesterState,
+  ServerBuildRestoreBefore,
+  ServerBuildRestoreChoice,
+  ServerBuildRestoreChoiceEntry,
+  ServerBuildRestoreConflict,
+  ServerBuildRestoreKind,
+  ServerBuildRestoreRequest,
+  ServerBuildRestoreRiskKind,
+  ServerBuildRestoreSummary,
+  ServerBuildRestoreTarget,
+  ServerBuildRestoreUnit,
+  ServerBuildRestoreUnrestorable,
+  ServerBuildRestoreUnrestorableReason,
   ServerBuildRevertAccepted,
   ServerBuildRevertBlockedReason,
   ServerBuildRevertCounts,
+  ServerBuildRevertDerivedKeepReason,
   ServerBuildRevertFailReason,
   ServerBuildRevertKeepReason,
   ServerBuildRevertReasonCode,
@@ -151,6 +165,7 @@ export type {
   ServerBuildTemplateId,
   ServerBuildTemplateSummary,
   ServerBuildView,
+  ServerBuildWiringPrefill,
   ServerBuildWiringSuggestion,
   ServerBuildWiringTarget,
 } from './admin-assist-server-build';
@@ -284,6 +299,13 @@ export type {
   VoiceSyncDto,
   VoiceSyncUser,
 } from './bot-api';
+export type { MeCardLayoutKey } from './card-layout';
+export {
+  DEFAULT_ME_CARD_LAYOUT,
+  hasMeCardComment,
+  isMeCardLayoutKey,
+  ME_CARD_LAYOUT_KEYS,
+} from './card-layout';
 export type { MeCardThemeCategory, MeCardThemeKey } from './card-theme';
 export {
   DEFAULT_ME_CARD_THEME,
@@ -542,6 +564,7 @@ export type {
 export {
   DEFAULT_MONTHLY_REPORT_ENABLED,
   DEFAULT_SHOW_PLUS_ON_LEADERBOARD,
+  DEFAULT_SHOW_THEME_ON_OTHERS_CARDS,
   isPlusTitleKey,
   NO_DISPLAY_PERKS,
   PLUS_TITLE_KEYS,

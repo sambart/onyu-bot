@@ -276,6 +276,11 @@ export interface LevelSummary {
   primaryDeductionReason?: LevelDeductionReason | null;
 }
 
+/** `GET · PATCH /api/users/me/level/privacy` 응답 — 본인의 이름 가리기 값(행 없음 = false). */
+export interface MeLevelPrivacyResponse {
+  hideNameFromOthers: boolean;
+}
+
 /** GET /api/users/me/level 응답 (트랙 D) */
 export interface MeLevelResponse {
   level: number;
@@ -292,8 +297,9 @@ export interface MeLevelResponse {
   rank: number | null;
   totalUsers: number | null;
   /**
-   * 본인의 익명화 opt-out 현재 상태(U10, F-LVL-28). `/my/growth` 토글의 초기 상태를 별도
-   * 조회 없이 얻기 위해 이 응답에 포함한다. 길드별 값이다.
+   * 본인의 익명화 opt-out 현재 상태(U10, F-LVL-28). 길드별 값이다. `/my/growth` 의 스위치는 이 값이 아니라
+   * `GET /api/users/me/level/privacy`({@link MeLevelPrivacyResponse}) 를 읽는다 — 레벨 요약이 204 인
+   * 서버(레벨 끔 · 행 없음)에서도 스위치를 그려야 하기 때문이다.
    */
   hideNameFromOthers: boolean;
   /** 길드 레벨 역할 보상 — roleName 은 웹이 별도 조회해 해석(D 아래) */

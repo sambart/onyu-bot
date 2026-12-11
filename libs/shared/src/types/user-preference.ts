@@ -5,6 +5,7 @@
  */
 import { isOneOf } from '../helpers/is-one-of';
 import type { AiPersonaKey } from './ai-persona';
+import type { MeCardLayoutKey } from './card-layout';
 import type { MeCardThemeKey } from './card-theme';
 
 /** Plus 칭호 키 — 닫힌 enum. 표시 순서 = 배열 순서(런타임 정렬 로직 금지). 라벨은 `PLUS_TITLE_LABEL`. */
@@ -59,6 +60,10 @@ export interface UserPreferenceResponse {
   monthlyReportEnabled: boolean;
   /** U10 · F-SUB-049 — 서버 리더보드 Plus 표시 여부(저장값, 기본 `DEFAULT_SHOW_PLUS_ON_LEADERBOARD`). 비해금도 저장 가능. */
   showPlusOnLeaderboard: boolean;
+  /** ONYU-361 — `/미` 카드 구성 프리셋(저장값, 기본 `DEFAULT_ME_CARD_LAYOUT`). */
+  cardLayout: MeCardLayoutKey;
+  /** ONYU-362 — 다른 멤버가 실행한 카드(/rank · 듀오 · 궁합)에 내 테마를 보일지(저장값, 기본 `DEFAULT_SHOW_THEME_ON_OTHERS_CARDS`). 비해금도 저장 가능. */
+  showThemeOnOthersCards: boolean;
   /** ISO 8601. 저장 이력이 없으면 null. */
   updatedAt: string | null;
 }
@@ -73,6 +78,10 @@ export interface UpdateUserPreferenceRequest {
   monthlyReportEnabled?: boolean;
   /** U10 · F-SUB-049 — 해금 판정 없이 저장(끄기는 누구나 가능). */
   showPlusOnLeaderboard?: boolean;
+  /** ONYU-361 — 기본이 아닌 값은 `personal.card.layout` 해금이 필요하다(기본으로 되돌리기는 누구나). */
+  cardLayout?: MeCardLayoutKey;
+  /** ONYU-362 — 해금 판정 없이 저장(구독 전에도 미리 끌 수 있다). */
+  showThemeOnOthersCards?: boolean;
 }
 
 /** 월간 리포트 자동 생성 수신 기본값(행이 없을 때·신규 행). */
@@ -80,3 +89,6 @@ export const DEFAULT_MONTHLY_REPORT_ENABLED = true;
 
 /** 리더보드 Plus 표시 기본값(행이 없을 때·신규 행) — 사용자 결정 D1: 기본 켜짐. */
 export const DEFAULT_SHOW_PLUS_ON_LEADERBOARD = true;
+
+/** 다른 멤버가 실행한 카드의 테마 표시 기본값(행이 없을 때·신규 행) — 사용자 결정 D8 (b): 기본 켜짐. */
+export const DEFAULT_SHOW_THEME_ON_OTHERS_CARDS = true;

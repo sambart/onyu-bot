@@ -303,12 +303,18 @@ export const MESSAGE_CODE = {
   ERR_SERVER_BUILD_STRUCTURE_CHANGED: 'ERR_SERVER_BUILD_STRUCTURE_CHANGED',
   /** 리모델링 연산 계획인데 리모델링 스위치가 꺼짐(422). E14. params 없음 */
   ERR_SERVER_BUILD_REMODEL_DISABLED: 'ERR_SERVER_BUILD_REMODEL_DISABLED',
+  /** 리모델링 설계의 변경 연산이 상한(40개)을 넘음(422). E12 · E13. params 없음 — 요청 범위를 줄이라는 안내 (ONYU-382) */
+  ERR_SERVER_BUILD_REMODEL_TOO_MANY_OPERATIONS: 'ERR_SERVER_BUILD_REMODEL_TOO_MANY_OPERATIONS',
 
   // ── 서버 구조 역할 권한 · 위계 설계 (ONYU-367, G2-5 PR-7 — E14 · E16) ──
   /** 역할 연산이 든 계획인데 역할 권한 스위치가 꺼짐(422). E14. params 없음 — 새로 설계 유도 */
   ERR_SERVER_BUILD_ROLE_PERMISSION_DISABLED: 'ERR_SERVER_BUILD_ROLE_PERMISSION_DISABLED',
   /** 활성 역할 연산이 든 계획은 아직 승인할 수 없음(422 — 스위치 무관, claim 전). E16. params 없음 */
   ERR_SERVER_BUILD_ROLE_APPLY_NOT_AVAILABLE: 'ERR_SERVER_BUILD_ROLE_APPLY_NOT_AVAILABLE',
+
+  // ── 서버 구조 30일 권한 복구 (ONYU-375, G2-5 PR-8 — E23) ──
+  /** 복구할 것이 없음(422). E23. details.unrestorable 에 손으로 할 항목(변경 전 값 · 순서 — ID 없음). params 없음 */
+  ERR_SERVER_BUILD_NOTHING_TO_RESTORE: 'ERR_SERVER_BUILD_NOTHING_TO_RESTORE',
 
   // ── report-intake 신고·권리침해 웹 접수 (공개 3종은 전역 네임스페이스 충돌 회피용 REPORT_INTAKE_ 접두) ──
   /** 폼 토큰 누락·위조·형식 오류·만료(400). params 없음 */

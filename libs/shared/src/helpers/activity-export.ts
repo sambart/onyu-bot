@@ -3,6 +3,7 @@
  * (F-SUB-032 · F-SUB-041 · F-LVL-40, ONYU-344). api(응답 헤더·본문)와 web(저장 파일명·BOM 보정)이 같은 규칙을 쓰도록 여기에 둔다.
  */
 import { LOOKBACK_WINDOW_DAYS } from '../constants/subscription';
+import { isOneOf } from './is-one-of';
 
 /**
  * 길드 활동 CSV 헤더 컬럼(영문 고정 — 스프레드시트·스크립트 재사용성). 사용자 식별자·채널명 컬럼은 두지 않는다(U8B-6).
@@ -16,6 +17,22 @@ export const GUILD_ACTIVITY_EXPORT_CSV_COLUMNS = [
   'active_message_members',
 ] as const;
 
+/** 활동 대시보드 CSV 종류 닫힌 어휘 — 화면 종류 선택 값. `daily` = 날짜별 합계, `members` = 현재 멤버별 합계. */
+export const ACTIVITY_EXPORT_KINDS = ['daily', 'members'] as const;
+export type ActivityExportKind = (typeof ACTIVITY_EXPORT_KINDS)[number];
+
+/**
+ * 멤버 활동 합계 CSV(F-MSG-023) 헤더 컬럼 — 현재 멤버 1명당 1행. 🔒 Discord 사용자 ID · username · 동명 구분 열은 두지 않는다.
+ * 열을 더하거나 빼면 처리방침 §2 의 항목 열거와 어긋난다 — 개정(법무 결정)이 먼저다.
+ */
+export const MEMBER_ACTIVITY_EXPORT_CSV_COLUMNS = [
+  'display_name',
+  'voice_duration_sec',
+  'mic_on_sec',
+  'message_count',
+  'active_days',
+] as const;
+
 /** 개인 활동 CSV(F-SUB-041) 헤더 컬럼 — 본인 1명의 기록이라 고유 인원 열이 없다. */
 export const MY_ACTIVITY_EXPORT_CSV_COLUMNS = [
   'date_kst',
@@ -27,6 +44,8 @@ export const MY_ACTIVITY_EXPORT_CSV_COLUMNS = [
 export const UTF8_BOM = '\uFEFF';
 
 const FILENAME_PREFIX = 'onyu-activity';
+/** 멤버 활동 합계 CSV(F-MSG-023) — 일별 합계 파일과 구분한다. */
+const MEMBER_FILENAME_PREFIX = 'onyu-member-activity';
 /** 개인 활동 CSV(F-SUB-041, U8-B5) — 길드 집계 파일과 구분되도록 prefix 를 따로 둔다. */
 const MY_FILENAME_PREFIX = 'onyu-my-activity';
 const FILENAME_EXTENSION = '.csv';
@@ -50,6 +69,20 @@ export function sanitizeExportFilenamePart(value: string): string {
  */
 export function buildActivityExportFilename(guildId: string, from: string, to: string): string {
   return `${FILENAME_PREFIX}-${sanitizeExportFilenamePart(guildId)}-${sanitizeExportFilenamePart(from)}-${sanitizeExportFilenamePart(to)}${FILENAME_EXTENSION}`;
+}
+
+/** 활동 대시보드 CSV 종류 값이 닫힌 어휘 멤버인지 판정하는 타입 가드 */
+export function isActivityExportKind(value: unknown): value is ActivityExportKind {
+  return typeof value === 'string' && isOneOf(ACTIVITY_EXPORT_KINDS, value);
+}
+
+/** 멤버 활동 합계 CSV 파일명 `onyu-member-activity-{guildId}-{from}-{to}.csv`(F-MSG-023). 멤버 정보는 넣지 않는다. */
+export function buildMemberActivityExportFilename(
+  guildId: string,
+  from: string,
+  to: string,
+): string {
+  return `${MEMBER_FILENAME_PREFIX}-${sanitizeExportFilenamePart(guildId)}-${sanitizeExportFilenamePart(from)}-${sanitizeExportFilenamePart(to)}${FILENAME_EXTENSION}`;
 }
 
 /**

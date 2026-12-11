@@ -12,12 +12,13 @@ type OrdinalSuffixes = Readonly<Record<'one' | 'two' | 'few' | 'other', string>>
 /**
  * 로케일별 서수 접미 — 로케일 분기는 리터럴 `switch` 대신 테이블로 둔다(F-GENERAL-007).
  * en 의 1st/2nd/3rd/11th~13th 규칙은 `Intl.PluralRules` 서수 범주(one/two/few/other)가 판정한다.
- * ko·ja·pt 는 실제로 `other` 만 나오지만, 번역 도구가 2군 표 구조를 en 과 비교하므로 키 4개를 모두 채운다.
- * pt 는 남성형 서수 표시자 U+00BA(도 기호 U+00B0 아님).
+ * ko·es·ja·pt 는 실제로 `other` 만 나오지만, 번역 도구가 2군 표 구조를 en 과 비교하므로 키 4개를 모두 채운다.
+ * es·pt 는 남성형 서수 표시자 U+00BA(도 기호 U+00B0 아님).
  */
 const WELCOME_ORDINAL_SUFFIXES = defineLocaleTable<OrdinalSuffixes>({
   ko: { one: '번째', two: '번째', few: '번째', other: '번째' },
   en: { one: 'st', two: 'nd', few: 'rd', other: 'th' },
+  es: { one: 'º', two: 'º', few: 'º', other: 'º' },
   ja: { one: '人目', two: '人目', few: '人目', other: '人目' },
   pt: { one: 'º', two: 'º', few: 'º', other: 'º' },
 });
@@ -29,7 +30,7 @@ function isOrdinalSuffixKey(category: string): category is keyof OrdinalSuffixes
 /**
  * 멤버 수를 길드 로케일 서수 문자열로 만든다 — 환영 템플릿 `{memberCountOrdinal}` 치환 값.
  *
- * - ko `128번째` · en `128th` · ja `128人目` · pt `128º`. 숫자는 자리 구분 없이 `String(count)`
+ * - ko `128번째` · en `128th` · ja `128人目` · es·pt `128º`. 숫자는 자리 구분 없이 `String(count)`
  *   (`{memberCount}` 와 같은 표기).
  * - 지원 로케일이 아니면 `SERVER_LOCALE_FALLBACK`(en) 규칙.
  * - `count` 가 0 이상의 안전 정수가 아니면 빈 문자열.

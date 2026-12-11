@@ -70,6 +70,8 @@ export type AdminAssistBuildProtectionReason =
   | 'system_channel'
   | 'afk_channel'
   | 'onyu_auto_channel'
+  /** 자동방이 새 방을 만드는 카테고리 — 되돌리기 남김 판정에만 쓴다(이름 변경 · 이동 · 재사용은 막지 않는다) */
+  | 'onyu_auto_channel_category'
   | 'onyu_welcome'
   | 'onyu_newbie_channel'
   | 'onyu_newbie_role'
@@ -80,7 +82,9 @@ export type AdminAssistBuildProtectionReason =
   | 'onyu_level_reward'
   | 'onyu_level_announce'
   | 'onyu_inactive_role'
-  | 'onyu_status_prefix';
+  | 'onyu_status_prefix'
+  /** 관리자가 지정한 대시보드 열람 역할 */
+  | 'onyu_viewer_role';
 
 // ───────────── 서버 구조 설계 · 미리보기(ONYU-199, PR-2) ─────────────
 // 값 집합은 `constants/admin-assist-server-build.ts` 가 단일 소스다. 비트 숫자 · Discord ID 는 응답 타입에 없다.
@@ -200,6 +204,10 @@ export interface ServerBuildPreviewItem {
   accessPreset?: ServerBuildAccessPreset;
   /** `private` · `voice_restricted` — 역할 itemId */
   allowedRoleItemIds?: string[];
+  /** 허용 역할 중 설명이 필요한 것 — Onyu 가 쓰는 역할(허용 유지) · 빠진 역할(사유). 없으면 생략(ID 없음) */
+  allowedRoleNotes?: ServerBuildAllowedRoleNote[];
+  /** 이 채널의 용도가 이미 연결된 Onyu 기능이면 그 대상 — 아니면 생략(F-213). 지문에 들지 않는다 */
+  configuredTarget?: ServerBuildWiringTarget;
   /** 봇 자기 잠금 방지 overwrite 자동 추가 표기 */
   botOverwriteAdded?: boolean;
   /** `status='excluded'` · `'reuse'` 의 사유 */
@@ -226,6 +234,14 @@ export interface ServerBuildPreviewItem {
   manualSteps?: ServerBuildRoleManualStep[];
   /** 개별 확인 대상은 아니지만 강조할 사항(위계 상승) */
   emphasis?: ServerBuildRoleEmphasis[];
+}
+
+/** 허용 역할 1건의 설명 — `onyu_role` 은 허용을 유지한 Onyu 역할, `dropped` 는 허용에서 빠진 역할. */
+export interface ServerBuildAllowedRoleNote {
+  name: string;
+  state: 'onyu_role' | 'dropped';
+  /** `role_excluded` = 이 계획에서 빠진 새 역할 */
+  reason: AdminAssistBuildProtectionReason | 'role_excluded';
 }
 
 /** 손으로 할 순서 코드 6종 — 문구는 웹 i18n(`role.manualSteps.<code>`). */
@@ -334,10 +350,13 @@ export type ServerBuildRoleRiskKind =
   | 'role_admin_grant'
   | 'role_admin_revoke'
   | 'everyone_role_change';
+/** 복구 위험 종류 — `snapshot` 선택이 그사이 손으로 바꾼 설정을 덮어쓴다(ONYU-375 §2-7). */
+export type ServerBuildRestoreRiskKind = 'restore_overwrites_manual_change';
 export type ServerBuildRiskKind =
   | 'permission_grant_risky'
   | ServerBuildRemodelRiskKind
-  | ServerBuildRoleRiskKind;
+  | ServerBuildRoleRiskKind
+  | ServerBuildRestoreRiskKind;
 
 /** 위험 — 항목당 1건(`id` = `risk:` + itemId, E16 DTO 패턴 `^risk:[a-z]\d{1,3}$`). */
 export interface ServerBuildRisk {
@@ -469,6 +488,10 @@ export interface ServerBuildPreview {
   channelDirectory?: ServerBuildChannelDirectoryEntry[];
   /** P5 — 역할 권한 스위치 on 이고 역할 항목(활성 · 수동)이 1개 이상일 때만 */
   roleHierarchy?: ServerBuildRoleHierarchy;
+  /** 복구 빌드(`kind='restore'`)에서만 키가 있다 */
+  kind?: AdminAssistBuildKind;
+  /** 복구 빌드(`kind='restore'`)에서만 키가 있다 — 원 빌드 · 단위 · 대상 · 충돌 · 복구 불가 */
+  restore?: ServerBuildRestoreSummary;
 }
 
 export interface ServerBuildTemplateSummary {
@@ -529,7 +552,7 @@ export interface ServerBuildPlanEditRequest {
 /** E17 · E16 멱등 200 · E19 응답의 빌드 상태 — `previewed` · `reverting` · `reverted` 는 이 유니온 밖이다. */
 export type ServerBuildApplyStatus = 'applying' | 'paused' | 'applied' | 'partial' | 'failed';
 
-/** 원장 `reasonCode` 중 적용 러너가 쓰는 실행 사유 13값. */
+/** 원장 `reasonCode` 중 적용 러너가 쓰는 실행 사유 15값. */
 export type ServerBuildOpRunReason =
   | 'forbidden'
   | 'limit_or_invalid'
@@ -545,9 +568,13 @@ export type ServerBuildOpRunReason =
   /** 리모델링 러너 사전 판정 불가(fail-closed) — 잠금 사유는 제외 사유 어휘(`bot_self_lockout` · `requester_lockout`)를 재사용한다 */
   | 'guard_indeterminate'
   /** 다중 쓰기 연산 중간 실패 뒤 보상 복원까지 실패 — 직접 확인 필요 */
-  | 'partial_applied';
+  | 'partial_applied'
+  /** 역할 끄기 직전 재판정에서 보유자가 새로 생겼다(`holder_zero` 근거 연산) — 쓰지 않고 닫는다(ONYU-375 R9 ①) */
+  | 'holder_appeared'
+  /** 역할 끄기 직전 재판정에서 관리 자격 보유자가 0 이 되거나 승인 때 본 위험보다 커졌다 — 쓰지 않고 닫는다(R9 ③) */
+  | 'admin_holder_zero';
 
-/** 원장 `reasonCode`(`varchar(40)`) — 실행 사유 13값 + 제외 사유 어휘(재판정 · 비교 사유 재사용). */
+/** 원장 `reasonCode`(`varchar(40)`) — 실행 사유 15값 + 제외 사유 어휘(재판정 · 비교 사유 재사용). */
 export type ServerBuildOpReasonCode = ServerBuildOpRunReason | ServerBuildExcludeReason;
 
 /** 헤더 `failureCode`(`varchar(40)`) 8값 — 정상 종결은 NULL. `system_closed` = 보관 배치의 시스템 종결(ONYU-214). */
@@ -586,8 +613,18 @@ export type ServerBuildRevertKeepReason =
 /** 되돌리기 실패(`revertStatus='failed'`) 사유 2값 — Discord 삭제 호출의 거절 분류. */
 export type ServerBuildRevertFailReason = 'forbidden' | 'limit_or_invalid';
 
-/** 원장 `revertReasonCode` — 남김 12값 + 실패 2값. */
-export type ServerBuildRevertReasonCode = ServerBuildRevertKeepReason | ServerBuildRevertFailReason;
+/**
+ * 응답에서만 파생되는 남김 사유(저장하지 않는다 — ONYU-375 R13). 되돌리기(E20)가 역할 연산을 건드리지 않는 것을
+ * `reverting` · `reverted` 빌드의 응답에서 "권한 복구로 되돌릴 수 있다" 는 남김으로 보여 준다. 원장 `revertReasonCode`
+ * 화이트리스트(`ADMIN_ASSIST_BUILD_REVERT_KEEP_REASONS`)에는 없다.
+ */
+export type ServerBuildRevertDerivedKeepReason = 'use_permission_restore';
+
+/** 원장 `revertReasonCode` — 남김 14값 + 실패 2값, 그리고 응답 전용 파생 남김 1값. */
+export type ServerBuildRevertReasonCode =
+  | ServerBuildRevertKeepReason
+  | ServerBuildRevertFailReason
+  | ServerBuildRevertDerivedKeepReason;
 
 /**
  * E15 · E17 · E19 응답의 빌드 상태 — `ServerBuildApplyStatus` 에 되돌리기 2값을 더한 상위 유니온(`previewed` 제외).
@@ -662,6 +699,12 @@ export interface ServerBuildRemodelBeforeValue {
 
 /** E15 의 요약 부분과 E17 이 공유하는 필드(`buildId` · `status` · `ops` 제외). */
 export interface ServerBuildProgressSummary {
+  /** 복구 빌드 구분(ONYU-375) — 생략(구 응답) = `build` */
+  kind?: AdminAssistBuildKind;
+  /** 복구 빌드의 원 빌드 번호(`kind='build'` 면 null) — Discord ID 아님 */
+  sourceBuildId?: string | null;
+  /** 이 빌드에서 30일 권한 복구를 시작할 수 있는가 — 요청자 본인 · 기한 · 스냅샷 · 후보 · 봇 상주(E21 과 같은 함수) */
+  canRestore?: boolean;
   totalOps: number;
   counts: ServerBuildProgressCounts;
   currentOp: { itemId: string; targetKind: ServerBuildItemKind } | null;
@@ -696,7 +739,8 @@ export interface ServerBuildProgressSummary {
 export type ServerBuildWiringTarget =
   | 'auto_channel_entry'
   | 'welcome_channel'
-  | 'weekly_report_channel';
+  | 'weekly_report_channel'
+  | 'admin_log_channel';
 
 /** E17 배선 힌트 — Discord ID · 멤버 정보 없음(F-158). */
 export interface ServerBuildWiringSuggestion {
@@ -705,6 +749,15 @@ export interface ServerBuildWiringSuggestion {
   channelName: string;
   /** 웹 설정 화면 상대 경로(길드 ID 치환 완료) */
   settingsLink: string;
+  /** 그 기능이 이미 설정돼 있다 — 아니면 필드 생략 */
+  isConfigured?: true;
+}
+
+/** E24 응답 — 설정 화면 미리 채우기(F-213). 채널 ID 가 나가는 유일한 배선 응답이다. */
+export interface ServerBuildWiringPrefill {
+  target: ServerBuildWiringTarget;
+  /** 채울 채널이 없으면 null(이미 설정됨 · 힌트 없음 · 되돌린 채널) */
+  channelId: string | null;
 }
 
 export interface ServerBuildProgress extends ServerBuildProgressSummary {
@@ -775,6 +828,12 @@ export interface ServerBuildHistoryItem {
   canContinue: boolean;
   canStop: boolean;
   snapshotExpired: boolean;
+  /** 복구 빌드 구분(ONYU-375) — 생략(구 응답) = `build` */
+  kind?: AdminAssistBuildKind;
+  /** 복구 빌드의 원 빌드 번호(`kind='build'` 면 null) */
+  sourceBuildId?: string | null;
+  /** 요청자 본인이 아니면 항상 false(`canRevert` 와 같은 규칙) */
+  canRestore?: boolean;
 }
 
 export interface ServerBuildHistoryResponse {
@@ -796,6 +855,8 @@ export interface ServerBuildObjectItem {
   applyReasonCode: ServerBuildOpReasonCode | null;
   revertStatus: AdminAssistBuildOpRevertStatus | null;
   revertReasonCode: ServerBuildRevertReasonCode | null;
+  /** 역할 연산(권한 · 위치)의 변경 전 값 — 길드 관리 권한자 전원 열람(H-R13 (b)). 스냅샷이 만료되면 키가 없다 */
+  before?: ServerBuildRestoreBefore;
 }
 
 export interface ServerBuildObjectsResponse {
@@ -804,4 +865,115 @@ export interface ServerBuildObjectsResponse {
   botInGuild: boolean;
   snapshotExpired: boolean;
   objects: ServerBuildObjectItem[];
+}
+
+// ───────────── 30일 권한 복구(ONYU-375 PR-8 — E23 · 모듈 C) ─────────────
+
+/** 복구 단위 — 빌드 전체 · 역할 1개(권한 · 위치) · 채널 1개(접근). `sourceSeq` 는 원 빌드 원장 seq 이고 Discord ID 가 아니다. */
+export type ServerBuildRestoreUnit =
+  | { type: 'build' }
+  | { type: 'role' | 'channel'; sourceSeq: number };
+
+/** 충돌 선택 — `snapshot` 은 채널 접근에 없다(400). */
+export type ServerBuildRestoreChoice = 'default' | 'snapshot' | 'skip';
+
+export interface ServerBuildRestoreChoiceEntry {
+  sourceSeq: number;
+  choice: ServerBuildRestoreChoice;
+}
+
+/** 복구 항목 · 충돌 종류 3종. */
+export type ServerBuildRestoreKind = 'permission' | 'position' | 'channel_access';
+
+/** 복구 불가 사유 — 문구는 웹 i18n(`restore.unrestorable.<reason>`). */
+export type ServerBuildRestoreUnrestorableReason =
+  /** 적용 중 `needs_review` 로 닫혀 어디까지 적용됐는지 모른다 */
+  | 'needs_review'
+  /** 원장 값을 닫힌 파서가 읽지 못했다 */
+  | 'unreadable'
+  /** 대상 역할 · 채널이 지금 없다 */
+  | 'target_missing'
+  /** 위치 복구의 기준(원래 바로 아래 있던 역할)이 없거나 맨 위라 끼울 자리를 말할 수 없다 */
+  | 'base_missing'
+  /** 금지 비트(`@everyone` · `ADMINISTRATOR` · 이 빌드가 끄지 않은 비트) — 손으로 켠다 */
+  | 'forbidden_bit'
+  /** 컴파일이 제외했다(위계 · 봇 보유 · 잠금 등) — `excludeReason` 에 코드 */
+  | 'excluded'
+  /** 보관 이동은 복구가 되돌리지 않는다(7일 되돌리기 몫) */
+  | 'archive_move_stays'
+  /** 스냅샷에 그 역할이 없다 */
+  | 'snapshot_missing';
+
+/** 변경 전 값 — 권한은 키 이름, 위치는 이름 · 순번, 채널 접근은 역할 이름 + 3비트 셀. ID · 비트 숫자 없음. */
+export type ServerBuildRestoreBefore =
+  | { type: 'permission'; onBefore: string[]; offBefore: string[] }
+  | { type: 'position'; belowName: string | null; rank: number }
+  | {
+      type: 'channel_access';
+      cells: { roleName: string; view: string; send: string; connect: string }[];
+    };
+
+export interface ServerBuildRestoreTarget {
+  sourceSeq: number;
+  type: ServerBuildRestoreKind;
+  name: string;
+  choice: ServerBuildRestoreChoice;
+  /** 이 항목을 실행하는 미리보기 항목 itemId */
+  itemIds: string[];
+  /**
+   * 같은 역할 · 채널에 속한 원 빌드 연산 중 가장 작은 sourceSeq — 단위(`unit.sourceSeq`) 선택에 그대로 쓸 수 있는 값이다(역할은 권한 · 순서를
+   * 함께 묶는다). 없으면(구 저장분 · 대상을 읽지 못한 항목) `sourceSeq` 로 대신한다. 역할 · 채널 ID 는 싣지 않는다.
+   */
+  unitSeq?: number;
+}
+
+export interface ServerBuildRestoreConflict {
+  sourceSeq: number;
+  type: ServerBuildRestoreKind;
+  name: string;
+  /** 고를 수 있는 선택 — 채널 접근은 `snapshot` 이 없다 */
+  options: ServerBuildRestoreChoice[];
+  selected: ServerBuildRestoreChoice;
+  /**
+   * 같은 역할 · 채널에 속한 원 빌드 연산 중 가장 작은 sourceSeq — 단위(`unit.sourceSeq`) 선택에 그대로 쓸 수 있는 값이다(역할은 권한 · 순서를
+   * 함께 묶는다). 없으면(구 저장분 · 대상을 읽지 못한 항목) `sourceSeq` 로 대신한다. 역할 · 채널 ID 는 싣지 않는다.
+   */
+  unitSeq?: number;
+}
+
+export interface ServerBuildRestoreUnrestorable {
+  sourceSeq: number;
+  type: ServerBuildRestoreKind;
+  name: string;
+  reason: ServerBuildRestoreUnrestorableReason;
+  /** `reason='excluded'` 일 때 컴파일 제외 사유 */
+  excludeReason?: ServerBuildExcludeReason;
+  /** `excludeReason='protected_object'` 일 때 보호 사유 — Onyu 가 자동으로 주는 역할이면 `onyu_*` */
+  protectionDetail?: AdminAssistBuildProtectionReason;
+  before?: ServerBuildRestoreBefore;
+  /** 손으로 할 순서 — 역할 항목만 */
+  manualSteps?: ServerBuildRoleManualStep[];
+  /**
+   * 같은 역할 · 채널에 속한 원 빌드 연산 중 가장 작은 sourceSeq — 단위(`unit.sourceSeq`) 선택에 그대로 쓸 수 있는 값이다(역할은 권한 · 순서를
+   * 함께 묶는다). 없으면(구 저장분 · 대상을 읽지 못한 항목) `sourceSeq` 로 대신한다. 역할 · 채널 ID 는 싣지 않는다.
+   */
+  unitSeq?: number;
+}
+
+/** E23 요청 body — 선택 전체를 매번 보낸다(서버에 선택 상태 없음). `sourceSeq` 는 원 빌드 원장 seq. */
+export interface ServerBuildRestoreRequest {
+  unit: ServerBuildRestoreUnit;
+  choices: ServerBuildRestoreChoiceEntry[];
+}
+
+/** E23 · E15 응답의 `restore` 블록. */
+export interface ServerBuildRestoreSummary {
+  /** 원 빌드 번호 — Discord ID 아님 */
+  sourceBuildId: string;
+  unit: ServerBuildRestoreUnit;
+  /** ISO — 원 빌드 기한(미리보기 · 승인 시 재검사) */
+  restoreUntil: string;
+  targets: ServerBuildRestoreTarget[];
+  conflicts: ServerBuildRestoreConflict[];
+  unrestorable: ServerBuildRestoreUnrestorable[];
 }

@@ -14,6 +14,7 @@ export * from './level-xp-multiplier';
 export * from './locale-table';
 export * from './newbie-welcome-template';
 export * from './truncate';
+export * from './voice-export';
 export * from './year-end-recap';
 
 /** 오늘 날짜를 YYYYMMDD 형식 문자열로 반환한다 (로컬 시간 기준) */

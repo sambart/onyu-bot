@@ -297,8 +297,12 @@ export function resolveMultiGuildLoginBucket(managedGuildCount: number): MultiGu
 
 // ── 관리 어시스턴트 결과 카드 CTA 클릭 계측 (ADMIN-ASSIST-CTA-METRICS, 리뷰 A7) ──
 
-/** CTA 종류 화이트리스트 2종 — admin_assist_cta_click_daily.ctaType varchar(20) */
-export const ADMIN_ASSIST_CTA_TYPES = ['recommendation', 'suggested_action'] as const;
+/** CTA 종류 화이트리스트 3종 — admin_assist_cta_click_daily.ctaType varchar(20) */
+export const ADMIN_ASSIST_CTA_TYPES = [
+  'recommendation',
+  'suggested_action',
+  'recipe_result',
+] as const;
 export type AdminAssistCtaType = (typeof ADMIN_ASSIST_CTA_TYPES)[number];
 
 /** Web(api route) → API 관리 어시스턴트 CTA 클릭 수집 payload — 길드·유저 완전 미식별 🔒 */
@@ -431,6 +435,10 @@ export const LOCK_WALL_FEATURE_KEYS = [
   // ONYU-358 — `/미` 카드 기간 90일 · 1년(무료가 잠긴 기간을 고른 횟수)
   'me-card-period-90d',
   'me-card-period-one-year',
+  // ONYU-361 — `/미` 카드 구성(잠긴 선택기를 무료 사용자가 본 횟수)
+  'me-card-layout',
+  // ONYU-384 — 음성 대시보드 CSV 내보내기(잠긴 버튼을 Free 길드 관리자가 본 횟수)
+  'guild-voice-csv-export',
 ] as const;
 export type LockWallFeatureKey = (typeof LOCK_WALL_FEATURE_KEYS)[number];
 
