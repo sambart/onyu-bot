@@ -13,3 +13,12 @@ export interface GuildDirectoryReconcileResult {
   skipped: boolean;
   skipReason?: 'empty-guild-list' | 'ratio-exceeded' | 'error';
 }
+
+/**
+ * 봇 clientReady 시 실제 참여 중인 길드 전체 목록으로 guild_directory를 정정하기 위한 요청.
+ * 목록 밖 기존 isBotActive=true 행을 비활성화 후보로 삼는다 — 안전 가드는
+ * {@link GuildDirectoryReconcileResult} 참조.
+ */
+export interface GuildDirectoryReconcileDto {
+  guilds: GuildDirectoryReconcileGuild[];
+}

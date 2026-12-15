@@ -1,3 +1,4 @@
+import { DISCORD_SNOWFLAKE_PATTERN } from '../constants/discord-snowflake';
 import { isOneOf } from '../helpers/is-one-of';
 import type { ReportActionKey } from './report-pipeline';
 
@@ -297,11 +298,15 @@ export function resolveMultiGuildLoginBucket(managedGuildCount: number): MultiGu
 
 // ── 관리 어시스턴트 결과 카드 CTA 클릭 계측 (ADMIN-ASSIST-CTA-METRICS, 리뷰 A7) ──
 
-/** CTA 종류 화이트리스트 3종 — admin_assist_cta_click_daily.ctaType varchar(20) */
+/**
+ * CTA 종류 화이트리스트 4종 — admin_assist_cta_click_daily.ctaType varchar(20).
+ * `remodel_entry`(ONYU-446) = 구조 점검 카드 → 서버 구조 설계(리모델링) 진입 링크 — 설계 화면 유입원 분해(M-58)용.
+ */
 export const ADMIN_ASSIST_CTA_TYPES = [
   'recommendation',
   'suggested_action',
   'recipe_result',
+  'remodel_entry',
 ] as const;
 export type AdminAssistCtaType = (typeof ADMIN_ASSIST_CTA_TYPES)[number];
 
@@ -475,8 +480,8 @@ export function isAdminSuggestionEvent(value: unknown): value is AdminSuggestion
   return typeof value === 'string' && isOneOf(ADMIN_SUGGESTION_EVENTS, value);
 }
 
-/** 이 계측 전용 길드 ID 형식 — 일반 snowflake 상수 승격 아님(empty-state-seen D9 보류 유지) */
-export const ADMIN_SUGGESTION_GUILD_ID_PATTERN = /^\d{17,20}$/;
+/** 이 계측 전용 길드 ID 형식 — 정본 `DISCORD_SNOWFLAKE_PATTERN` 의 별칭 (ONYU-438 에서 shared 상수로 승격) */
+export const ADMIN_SUGGESTION_GUILD_ID_PATTERN = DISCORD_SNOWFLAKE_PATTERN;
 
 /** 길드 ID(snowflake) 형식 가드 — 제안 계측 전용 */
 export function isAdminSuggestionGuildId(value: unknown): value is string {

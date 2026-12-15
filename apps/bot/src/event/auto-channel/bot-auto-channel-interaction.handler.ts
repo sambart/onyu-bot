@@ -2,7 +2,12 @@ import { InjectDiscordClient, On } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import type { AutoChannelButtonResult, AutoChannelNameInputSpec } from '@onyu/bot-api-client';
 import { BotApiClientService } from '@onyu/bot-api-client';
-import { DEFAULT_LOCALE, isSupportedLocale } from '@onyu/shared';
+import {
+  chunk,
+  DEFAULT_LOCALE,
+  DISCORD_BUTTONS_PER_ROW as BUTTONS_PER_ROW,
+  isSupportedLocale,
+} from '@onyu/shared';
 import type {
   ButtonInteraction,
   Interaction,
@@ -33,9 +38,6 @@ const CUSTOM_ID_PREFIX = {
 
 /** 모달 텍스트 입력 필드 customId (F-VOICE-126). */
 const NAME_INPUT_FIELD_ID = 'roomName';
-
-/** Discord 버튼 제약: ActionRow당 최대 버튼 수 */
-const BUTTONS_PER_ROW = 5;
 
 type AutoChannelNameInputMode = 'off' | 'optional' | 'required';
 
@@ -472,8 +474,7 @@ export class BotAutoChannelInteractionHandler {
   ): ActionRowBuilder<ButtonBuilder>[] {
     const rows: ActionRowBuilder<ButtonBuilder>[] = [];
 
-    for (let i = 0; i < subOptions.length; i += BUTTONS_PER_ROW) {
-      const rowOptions = subOptions.slice(i, i + BUTTONS_PER_ROW);
+    for (const rowOptions of chunk(subOptions, BUTTONS_PER_ROW)) {
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         rowOptions.map((opt) => {
           const builder = new ButtonBuilder()

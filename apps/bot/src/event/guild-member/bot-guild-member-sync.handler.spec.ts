@@ -253,15 +253,20 @@ describe('BotGuildMemberSyncHandler', () => {
       );
     });
 
-    it('waitForApi 실패(healthCheck 계속 reject) 시 reconcileGuildDirectory도 호출되지 않는다', async () => {
+    it('API 가 응답하지 않는 동안(healthCheck reject)에는 reconcileGuildDirectory 를 호출하지 않고, 응답하면 호출한다 (ONYU-419 — 대기 상한 없음)', async () => {
       vi.useFakeTimers();
       apiClient.healthCheck.mockRejectedValue(new Error('api down'));
 
       const readyPromise = handler.handleReady();
-      await vi.runAllTimersAsync();
+      // 종전 60초 상한을 넘겨도 포기하지 않는다.
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(apiClient.reconcileGuildDirectory).not.toHaveBeenCalled();
+
+      apiClient.healthCheck.mockResolvedValue(undefined);
+      await vi.advanceTimersByTimeAsync(30_000);
       await readyPromise;
 
-      expect(apiClient.reconcileGuildDirectory).not.toHaveBeenCalled();
+      expect(apiClient.reconcileGuildDirectory).toHaveBeenCalledTimes(1);
 
       vi.useRealTimers();
     });
@@ -277,6 +282,81 @@ describe('BotGuildMemberSyncHandler', () => {
         expect.stringContaining('[GUILD-DIRECTORY-RECONCILE]'),
       );
       expect(loggerWarnSpy).toHaveBeenCalledWith(expect.stringContaining('ratio-exceeded'));
+    });
+  });
+  describe('기동 동기화 실패 길드 지연 재시도 (ONYU-419 · S-21)', () => {
+    const RETRY_DELAY_MS = 300_000;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- private logger spy (기존 관례)
+      vi.spyOn((handler as any).logger, 'log').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function makeHandlerWith(guilds: Guild[]): BotGuildMemberSyncHandler {
+      const h = new BotGuildMemberSyncHandler(
+        makeClientWithGuilds(guilds),
+        apiClient as unknown as BotApiClientService,
+      );
+      for (const level of ['log', 'warn', 'error'] as const) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- private logger spy (기존 관례)
+        vi.spyOn((h as any).logger, level).mockImplementation(() => undefined);
+      }
+      return h;
+    }
+
+    it('fetch 가 실패한 길드만 5분 뒤 1회 다시 동기화한다', async () => {
+      const healthy = makeReadyGuild('g-ok', 'ok', null);
+      const flaky = makeReadyGuild('g-flaky', 'flaky', null);
+      const flakyFetch = (flaky as unknown as { members: { fetch: Mock } }).members.fetch;
+      flakyFetch.mockRejectedValueOnce(new Error('discord 503'));
+      const h = makeHandlerWith([healthy, flaky]);
+
+      await h.handleReady();
+      expect(flakyFetch).toHaveBeenCalledTimes(1);
+      expect(apiClient.bulkUpsertGuildMembers).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS);
+
+      expect(flakyFetch).toHaveBeenCalledTimes(2);
+      expect(apiClient.bulkUpsertGuildMembers).toHaveBeenCalledTimes(2);
+      expect(apiClient.bulkUpsertGuildMembers).toHaveBeenLastCalledWith(
+        expect.objectContaining({ guildId: 'g-flaky' }),
+      );
+
+      // 재시도는 1회뿐이다.
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS * 2);
+      expect(flakyFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('실패한 길드가 없으면 재시도 타이머를 걸지 않는다', async () => {
+      const h = makeHandlerWith([makeReadyGuild('g-ok', 'ok', null)]);
+
+      await h.handleReady();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('재시도 전에 봇이 떠난 길드는 건너뛴다', async () => {
+      const flaky = makeReadyGuild('g-flaky', 'flaky', null);
+      const flakyFetch = (flaky as unknown as { members: { fetch: Mock } }).members.fetch;
+      flakyFetch.mockRejectedValueOnce(new Error('discord 503'));
+      const client = makeClientWithGuilds([flaky]);
+      const h = new BotGuildMemberSyncHandler(client, apiClient as unknown as BotApiClientService);
+      for (const level of ['log', 'warn', 'error'] as const) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- private logger spy (기존 관례)
+        vi.spyOn((h as any).logger, level).mockImplementation(() => undefined);
+      }
+
+      await h.handleReady();
+      (client.guilds.cache as unknown as Collection<string, Guild>).delete('g-flaky');
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS);
+
+      expect(flakyFetch).toHaveBeenCalledTimes(1);
     });
   });
 });

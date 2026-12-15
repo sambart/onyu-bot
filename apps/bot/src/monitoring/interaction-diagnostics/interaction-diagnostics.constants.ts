@@ -1,3 +1,5 @@
+import { MS_PER_SECOND } from '@onyu/shared';
+
 /** 데드라인 직전 판정 시점 (ms) — Discord 최초 응답 데드라인 3초에서 응답 API 왕복 여유를 뺀 값 */
 export const INTERACTION_CHECK_AT_MS = 2800;
 
@@ -22,7 +24,7 @@ export const MEMBER_CACHE_LOG_INTERVAL_NAME = 'member-cache-metrics';
 /** 캐시 계측 로그 간격 (ms) — 10분. 하루 144줄로 로그량을 억제하면서 일중 추이를 볼 수 있는 해상도 */
 export const MEMBER_CACHE_LOG_INTERVAL_MS = 600_000;
 
-export const MS_PER_SECOND = 1000;
+export { MS_PER_SECOND };
 
 export const BYTES_PER_MEGABYTE = 1024 * 1024;
 

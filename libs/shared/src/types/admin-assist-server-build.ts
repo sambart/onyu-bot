@@ -114,7 +114,10 @@ export type ServerBuildPlanOpKind =
   | 'move'
   | 'set_access'
   | 'archive'
-  | ServerBuildRoleOpKind;
+  | ServerBuildRoleOpKind
+  | ServerBuildWireOpKind;
+/** 설정 연결 연산 — 템플릿 자동방 입구(`instant`) 설정 저장(ONYU-389). 리모델링 · 역할 연산 집합에는 넣지 않는다. */
+export type ServerBuildWireOpKind = 'wire_auto_channel';
 /**
  * 리모델링 연산 4종 — 역할 연산(`ServerBuildRoleOpKind`)이 `ServerBuildPlanOpKind` 에 들어와도 러너 · 청사진 파서의 닫힌
  * 집합이 넓어지지 않도록 `Exclude` 가 아니라 명시 리터럴로 둔다(ONYU-367 R3).
@@ -453,6 +456,20 @@ export interface ServerBuildBotSummary {
   canManageChannels: boolean;
 }
 
+/** 설정 연결 미리보기 카드(ONYU-389) — `items[]` 가 아니라 최상위 선택 필드다(음성 채널 개수 집계에 섞이지 않게). 이름만 싣는다(F-158). */
+export interface ServerBuildAutoChannelSetup {
+  /** E14 `excludedItemIds` 에 그대로 쓰는 항목 id */
+  itemId: 'w1';
+  status: 'add' | 'excluded';
+  reasonCode: ServerBuildExcludeReason | null;
+  /** 입구 채널 이름 — 이름 수정 반영값 */
+  entryChannelName: string;
+  /** 방이 생기는 카테고리(재사용이면 현재 이름) */
+  categoryName: string;
+  /** 설정 이름(ko 「자동방」 / en 「Auto channel」) */
+  configName: string;
+}
+
 export interface ServerBuildPreview {
   buildId: string;
   mode: ServerBuildMode;
@@ -488,6 +505,8 @@ export interface ServerBuildPreview {
   channelDirectory?: ServerBuildChannelDirectoryEntry[];
   /** P5 — 역할 권한 스위치 on 이고 역할 항목(활성 · 수동)이 1개 이상일 때만 */
   roleHierarchy?: ServerBuildRoleHierarchy;
+  /** 설정 연결(ONYU-389) — 템플릿 자동방 입구를 새로 만들고 아직 설정되지 않은 길드에서만 키가 있다(없으면 종전 응답과 같다) */
+  autoChannelSetup?: ServerBuildAutoChannelSetup;
   /** 복구 빌드(`kind='restore'`)에서만 키가 있다 */
   kind?: AdminAssistBuildKind;
   /** 복구 빌드(`kind='restore'`)에서만 키가 있다 — 원 빌드 · 단위 · 대상 · 충돌 · 복구 불가 */
@@ -521,6 +540,23 @@ export interface ServerBuildDesignStatusResponse {
   bot: ServerBuildBotSummary | null;
   /** 읽기 실패를 200 으로 알린다(상태 화면 용도 — E12 는 503) */
   discordState: 'ok' | 'unavailable';
+}
+
+/**
+ * E25 `GET builds/remodel-lint` 응답(ONYU-446) — 구조 점검(Q8)과 같은 모집단 · 규칙의 비활동 채널 판정(수만 — 이름 ·
+ * ID 없음). `ok` 수치 있음 · `activity_insufficient` 활동 관측 7일 미만(비활동 수 보류) · `unavailable` Discord ·
+ * 활동 읽기 실패.
+ */
+export interface ServerBuildRemodelLintResponse {
+  status: 'ok' | 'activity_insufficient' | 'unavailable';
+  /** 모집단(Onyu 보관 제외) 채널 수 */
+  channelCount: number | null;
+  /** `ok` 일 때만 수 — 그 외 null */
+  inactiveChannelCount: number | null;
+  /** Onyu 빌드가 보관해 비활동 집계에서 뺀 채널 수 */
+  archivedChannelCount: number | null;
+  /** 활성 채널 비율이 임계(50%) 미만 — `ok` 가 아니면 false */
+  isLowActiveChannelRatio: boolean;
 }
 
 /** E12 요청 바디. */
@@ -572,9 +608,11 @@ export type ServerBuildOpRunReason =
   /** 역할 끄기 직전 재판정에서 보유자가 새로 생겼다(`holder_zero` 근거 연산) — 쓰지 않고 닫는다(ONYU-375 R9 ①) */
   | 'holder_appeared'
   /** 역할 끄기 직전 재판정에서 관리 자격 보유자가 0 이 되거나 승인 때 본 위험보다 커졌다 — 쓰지 않고 닫는다(R9 ③) */
-  | 'admin_holder_zero';
+  | 'admin_holder_zero'
+  /** 설정 연결 저장 직전 재판정에서 이미 자동방이 설정돼 있다(ONYU-389) — 덮어쓰지 않고 닫는다 */
+  | 'already_configured';
 
-/** 원장 `reasonCode`(`varchar(40)`) — 실행 사유 15값 + 제외 사유 어휘(재판정 · 비교 사유 재사용). */
+/** 원장 `reasonCode`(`varchar(40)`) — 실행 사유 16값 + 제외 사유 어휘(재판정 · 비교 사유 재사용). */
 export type ServerBuildOpReasonCode = ServerBuildOpRunReason | ServerBuildExcludeReason;
 
 /** 헤더 `failureCode`(`varchar(40)`) 8값 — 정상 종결은 NULL. `system_closed` = 보관 배치의 시스템 종결(ONYU-214). */
@@ -608,7 +646,9 @@ export type ServerBuildRevertKeepReason =
   /** 리모델링 연산 복원 대상(채널)이 이미 없다 — 생성 취소의 `already_gone`(성공)과 의미가 달라 분리 */
   | 'target_gone'
   /** 복원하면 봇 · 요청자가 잠겨 복원하지 않고 남김 */
-  | 'lockout_prevented';
+  | 'lockout_prevented'
+  /** 설정 연결 연산이 저장한 자동방 설정을 관리자가 저장 뒤 고쳤다 — 원복하지 않고 남김(ONYU-389) */
+  | 'config_changed';
 
 /** 되돌리기 실패(`revertStatus='failed'`) 사유 2값 — Discord 삭제 호출의 거절 분류. */
 export type ServerBuildRevertFailReason = 'forbidden' | 'limit_or_invalid';
@@ -751,6 +791,8 @@ export interface ServerBuildWiringSuggestion {
   settingsLink: string;
   /** 그 기능이 이미 설정돼 있다 — 아니면 필드 생략 */
   isConfigured?: true;
+  /** 이 빌드가 설정까지 저장했고 되돌려지지 않았다(ONYU-389) — 아니면 필드 생략. 있으면 `settingsLink` 에 `?mode=instant` 가 없다 */
+  isLinkedByBuild?: true;
 }
 
 /** E24 응답 — 설정 화면 미리 채우기(F-213). 채널 ID 가 나가는 유일한 배선 응답이다. */

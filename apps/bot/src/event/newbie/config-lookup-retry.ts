@@ -1,4 +1,5 @@
 import { isNotFoundApiError, isTransientApiError } from '@onyu/bot-api-client';
+import { sleep } from '@onyu/shared';
 
 /** 일시 실패 시 추가 재시도 횟수 (최초 시도 제외) — 총 3회 시도 */
 export const CONFIG_LOOKUP_MAX_RETRIES = 2;
@@ -13,12 +14,6 @@ export type ConfigLookupResult<T> =
   | { status: 'found'; config: T }
   | { status: 'none' }
   | { status: 'failed'; error: unknown };
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
 
 function computeBackoffMs(retryIndex: number): number {
   const base = CONFIG_LOOKUP_BASE_DELAY_MS * BACKOFF_FACTOR ** retryIndex;

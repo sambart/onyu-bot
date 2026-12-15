@@ -3,6 +3,7 @@
  * 날짜는 전부 YYYYMMDD 문자열이며 타임존과 무관한 달력 산술만 수행한다
  * (임의 범위의 from/to 는 이미 조회 타임존 기준 로컬 일자이므로 환산하지 않는다).
  */
+import { MS_PER_DAY } from '../constants/time';
 
 /** 일수 프리셋. 값 = 오늘로부터 차감할 일수(실제 조회 캘린더일은 days + 1). */
 export type DayPreset = 7 | 14 | 30 | 60 | 90;
@@ -48,7 +49,6 @@ export function ceilToQuarterHourMs(ms: number): number {
 
 const YMD_PATTERN = /^(\d{4})(\d{2})(\d{2})$/;
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MONTH_INDEX_OFFSET = 1;
 const YMD_PAD = 2;
 

@@ -1,11 +1,14 @@
 import { InjectDiscordClient, Once } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService, type GuildMemberUpsertDto } from '@onyu/bot-api-client';
+import { chunk as chunkItems } from '@onyu/shared';
 import { Client, type Guild, type GuildMember } from 'discord.js';
 
 import { waitForApi } from '../../common/util/wait-for-api';
 
 const BATCH_SIZE = 500;
+/** 기동 동기화 실패 길드 재시도 지연(5분) — API 부팅 · Discord 일시 장애가 풀릴 시간 */
+const RETRY_DELAY_MS = 300_000;
 
 /**
  * Discord clientReady 이벤트 수신 후 모든 길드의 멤버를 bulk upsert한다.
@@ -35,14 +38,46 @@ export class BotGuildMemberSyncHandler {
     this.logger.log('[GUILD-MEMBER-SYNC] API connected — syncing all guild members...');
 
     let totalSynced = 0;
+    const failedGuilds: Guild[] = [];
 
     for (const guild of this.client.guilds.cache.values()) {
       const synced = await this.syncGuild(guild);
       totalSynced += synced;
+      if (synced === 0) failedGuilds.push(guild);
     }
 
     this.logger.log(
       `[GUILD-MEMBER-SYNC] Complete — ${totalSynced} member(s) synced across all guilds`,
+    );
+
+    this.scheduleRetry(failedGuilds);
+  }
+
+  /**
+   * ONYU-419(4축 감사 S-21) — 기동 동기화에서 실패한 길드(fetch · upsert 실패로 0 반환)를
+   * `RETRY_DELAY_MS` 뒤 1회 더 시도한다. 종전에는 다음 봇 재기동까지 그 길드의 멤버 목록이
+   * 갱신되지 않았다. 재시도는 1회뿐이고 타이머는 unref 해 종료를 막지 않는다.
+   */
+  private scheduleRetry(failedGuilds: Guild[]): void {
+    if (failedGuilds.length === 0) return;
+
+    this.logger.warn(
+      `[GUILD-MEMBER-SYNC] ${failedGuilds.length} guild(s) failed — retrying once in ${RETRY_DELAY_MS}ms`,
+    );
+    setTimeout(() => {
+      void this.retryGuilds(failedGuilds);
+    }, RETRY_DELAY_MS).unref();
+  }
+
+  private async retryGuilds(guilds: Guild[]): Promise<void> {
+    let recovered = 0;
+    for (const guild of guilds) {
+      // 재시도 사이에 봇이 길드를 떠났으면 건너뛴다.
+      if (!this.client.guilds.cache.has(guild.id)) continue;
+      if ((await this.syncGuild(guild)) > 0) recovered += 1;
+    }
+    this.logger.log(
+      `[GUILD-MEMBER-SYNC] retry complete — ${recovered}/${guilds.length} guild(s) recovered`,
     );
   }
 
@@ -184,10 +219,6 @@ export class BotGuildMemberSyncHandler {
   }
 
   private chunk<T>(array: T[], size: number): T[][] {
-    const chunks: T[][] = [];
-    for (let i = 0; i < array.length; i += size) {
-      chunks.push(array.slice(i, i + size));
-    }
-    return chunks;
+    return chunkItems(array, size);
   }
 }

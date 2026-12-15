@@ -357,19 +357,41 @@ describe('BotVoiceSyncHandler', () => {
       expect((handler as unknown as { intervalId: unknown }).intervalId).toBeNull();
     });
 
-    it('TC-1-05 — waitForApi()가 최대 재시도 후 실패(false)를 반환하면 setInterval을 설치하지 않는다', async () => {
+    it('TC-1-05 (ONYU-419) — API 가 60초 넘게 늦게 떠도 주기 sync interval 이 걸리고, API 가 뜨면 최초 sync 가 돈다', async () => {
       const member = makeMember();
       const guild = makeGuild('guild-1', [makeVoiceChannel('ch-1', [member])]);
       const handler = makeHandler([guild]);
 
-      // healthCheck가 계속 실패하면 waitForApi()는 재시도(최대 15회 × 4초 간격)를 모두 소진하고
-      // false를 반환한다 — handleReady()는 이 시점에 조기 return하므로, setInterval 설치 지점
-      // (49행)에 아예 도달하지 않는다. isShuttingDown 가드와는 다른 코드 경로다.
+      // 종전 60초 상한을 넘는 120초 동안 API 가 응답하지 않는다(부팅 58~106초 재현).
       apiClient.healthCheck.mockRejectedValue(new Error('api down'));
-
       const readyPromise = handler.handleReady();
-      // waitForApi의 재시도 루프(최대 60초)를 넉넉한 여유를 두고 전량 흘려보낸다.
       await vi.advanceTimersByTimeAsync(120_000);
+
+      // 대기 중에도 interval 은 이미 걸려 있다 — 종전에는 대기 실패로 영구 미생성이었다.
+      expect((handler as unknown as { intervalId: unknown }).intervalId).not.toBeNull();
+
+      // API 가 뜨면 다음 백오프 시도에서 연결되고 최초 sync 가 실행된다.
+      apiClient.healthCheck.mockResolvedValue(undefined);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await readyPromise;
+
+      // 경과 150초 < 주기 5분 — 이 호출은 최초 sync 1회뿐이다.
+      expect(apiClient.pushVoiceSync).toHaveBeenCalledTimes(1);
+
+      await handler.onApplicationShutdown();
+    });
+
+    it('TC-1-06 (ONYU-419) — API 대기 중 종료가 시작되면 대기를 멈추고 interval 을 남기지 않는다', async () => {
+      const member = makeMember();
+      const guild = makeGuild('guild-1', [makeVoiceChannel('ch-1', [member])]);
+      const handler = makeHandler([guild]);
+
+      apiClient.healthCheck.mockRejectedValue(new Error('api down'));
+      const readyPromise = handler.handleReady();
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      await handler.onApplicationShutdown();
+      await vi.advanceTimersByTimeAsync(60_000);
       await readyPromise;
 
       expect(apiClient.pushVoiceSync).not.toHaveBeenCalled();

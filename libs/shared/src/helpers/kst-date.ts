@@ -4,11 +4,18 @@
  * `Date.UTC` + `getUTC*` 달력 산술만 쓴다. 외부 의존이 없어 api · bot · web 이 같은 산식을 공유한다.
  * api `common/util/kst.util.ts` 는 이 모듈 위의 `date-fns-tz` 기반 얇은 층이다.
  */
+import { MS_PER_DAY } from '../constants/time';
 
 /** KST 오프셋(ms) — UTC+09:00, DST 없음 */
 export const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
+/**
+ * KST 타임존 이름 — `KST_OFFSET_MS` 와 짝을 이루는 「항상 KST」 계산용 (ONYU-438).
+ * 길드 · 사용자 타임존을 모를 때의 폴백은 `DEFAULT_TIME_ZONE` 을 쓴다 — 폴백 값이 바뀌어도
+ * KST 고정 계산은 +9h 오프셋과 어긋나지 않아야 한다.
+ */
+export const KST_TIME_ZONE = 'Asia/Seoul';
+
 const DASH_DATE_LENGTH = 10;
 const YMD_YEAR_END = 4;
 const YMD_MONTH_END = 6;

@@ -163,6 +163,7 @@ export const ADMIN_ASSIST_BUILD_OP_KINDS = [
   'archive',
   'role_permission',
   'role_reorder',
+  'wire_auto_channel',
 ] as const satisfies readonly ServerBuildPlanOpKind[];
 
 /**
@@ -175,6 +176,7 @@ export const ADMIN_ASSIST_BUILD_REVERTIBLE_OP_KINDS = [
   'move',
   'set_access',
   'archive',
+  'wire_auto_channel',
 ] as const satisfies readonly ServerBuildPlanOpKind[];
 
 /**
@@ -189,6 +191,7 @@ export const ADMIN_ASSIST_BUILD_PLAN_OP_KINDS = [
   'archive',
   'role_permission',
   'role_reorder',
+  'wire_auto_channel',
 ] as const satisfies readonly ServerBuildPlanOpKind[];
 
 /** 리모델링 연산 4종(`create` 제외) — 청사진 `operations[].kind` 의 닫힌 집합(I-M4). */
@@ -209,6 +212,13 @@ export const ADMIN_ASSIST_BUILD_TARGET_KINDS = [
 
 /** 서버 유형 — 현행 설정 프리셋 축(`GAME` · `COMMUNITY` · `STUDY` · `MANUAL`). */
 export const SERVER_BUILD_SERVER_TYPES = ['GAME', 'COMMUNITY', 'STUDY', 'MANUAL'] as const;
+
+/**
+ * 설계 화면 진입 출처(ONYU-446 · F-ADMIN-ASSIST-178) — 웹 쿼리 `?from=` 의 허용값. 화면 배너에만 쓰고 설계 요청 본문 ·
+ * LLM 입력에는 싣지 않는다(출처 클릭은 CTA 계측 `remodel_entry` 가 센다).
+ */
+export const SERVER_BUILD_ENTRY_SOURCES = ['structure-lint'] as const;
+export type ServerBuildEntrySource = (typeof SERVER_BUILD_ENTRY_SOURCES)[number];
 
 /** 청사진 · 미리보기 이름 작성 언어 — 이 밖의 로케일은 `en`. */
 export const SERVER_BUILD_LOCALES = TIER1_LOCALES;
@@ -379,7 +389,7 @@ export const ADMIN_ASSIST_BUILD_PROGRESS_STATUSES = [
   'reverted',
 ] as const satisfies readonly ServerBuildProgressStatus[];
 
-/** 원장 `reasonCode` 실행 사유 15값 — 제외 사유 어휘는 `ADMIN_ASSIST_BUILD_EXCLUSION_REASONS` 를 그대로 재사용한다. */
+/** 원장 `reasonCode` 실행 사유 16값 — 제외 사유 어휘는 `ADMIN_ASSIST_BUILD_EXCLUSION_REASONS` 를 그대로 재사용한다. */
 export const ADMIN_ASSIST_BUILD_OP_RUN_REASONS = [
   'forbidden',
   'limit_or_invalid',
@@ -396,6 +406,7 @@ export const ADMIN_ASSIST_BUILD_OP_RUN_REASONS = [
   'partial_applied',
   'holder_appeared',
   'admin_holder_zero',
+  'already_configured',
 ] as const satisfies readonly ServerBuildOpRunReason[];
 
 /** 헤더 `failureCode` 8값 — 정상 종결은 NULL. */
@@ -431,7 +442,7 @@ export const ADMIN_ASSIST_BUILD_NOTICE_CODES = [
 
 // ───────────── 서버 구조 되돌리기(ONYU-214, G2-5 PR-4) ─────────────
 
-/** 되돌리기 남김 사유 14값 — 판정표 순서(위에서 아래, 첫 매치). 원장 `revertReasonCode` 화이트리스트. */
+/** 되돌리기 남김 사유 15값 — 판정표 순서(위에서 아래, 첫 매치). 원장 `revertReasonCode` 화이트리스트. */
 export const ADMIN_ASSIST_BUILD_REVERT_KEEP_REASONS = [
   'actor_forbidden',
   'onyu_referenced',
@@ -447,6 +458,7 @@ export const ADMIN_ASSIST_BUILD_REVERT_KEEP_REASONS = [
   'state_unknown',
   'target_gone',
   'lockout_prevented',
+  'config_changed',
 ] as const satisfies readonly ServerBuildRevertKeepReason[];
 
 /**

@@ -2,7 +2,14 @@ import { On } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import type { ActivityDetailSection } from '@onyu/bot-api-client';
 import { BotApiClientService } from '@onyu/bot-api-client';
-import { BRAND_INT, defineLocaleTable, interpolate, parseLocale, pickLocale } from '@onyu/shared';
+import {
+  BRAND_INT,
+  defineLocaleTable,
+  interpolate,
+  parseLocale,
+  pickLocale,
+  toDurationParts,
+} from '@onyu/shared';
 import { type ButtonInteraction, EmbedBuilder, type Interaction } from 'discord.js';
 
 import { isGuildAdmin } from '../../command/level/guild-admin';
@@ -17,8 +24,6 @@ const CUSTOM_ID_LEADERBOARD = 'me:leaderboard';
 const LEADERBOARD_LIMIT = 10;
 /** [🏆 서버 리더보드] 버튼은 페이지 1 고정이다(UF-LEVEL-030 처리5 — 빠른 미리보기, 페이지 버튼 없음) */
 const LEADERBOARD_DEFAULT_PAGE = 1;
-const SECONDS_PER_MINUTE = 60;
-const SECONDS_PER_HOUR = 3600;
 const EMBED_COLOR = BRAND_INT;
 /** embed field value 1024자 상한 방어 — 채널명 절단 길이(F-VOICE-064 R7) */
 const CHANNEL_NAME_MAX_LEN = 32;
@@ -254,8 +259,7 @@ export class BotMeInteractionHandler {
   }
 
   private formatDuration(sec: number, locale: string): string {
-    const hours = Math.floor(sec / SECONDS_PER_HOUR);
-    const minutes = Math.floor((sec % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE);
+    const { hours, minutes } = toDurationParts(sec);
     // 미지원 로케일은 기존대로 한국어 표기(parseLocale 폴백 ko), 2군은 pickLocale 이 en 으로 채운다
     const text = pickLocale(parseLocale(locale, 'ko'), DURATION_TEXT);
     return interpolate(hours > 0 ? text.withHours : text.minutesOnly, { hours, minutes });

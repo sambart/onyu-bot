@@ -1,10 +1,6 @@
 import { HttpService } from '@nestjs/axios';
 import { Injectable, Logger } from '@nestjs/common';
-import type {
-  AdminAssistRecommendResponse,
-  LevelLeaderboardResponse,
-  SupportedLocale,
-} from '@onyu/shared';
+import type { AdminAssistRecommendResponse, SupportedLocale } from '@onyu/shared';
 import { ADMIN_ASSIST_RECOMMEND_TIMEOUT_MS, MESSAGE_CODE } from '@onyu/shared';
 import type { AxiosRequestConfig } from 'axios';
 import { isAxiosError } from 'axios';
@@ -100,6 +96,11 @@ import type {
  * 조회/렌더 여유. 전역 타임아웃(10s)은 무옵션 경로에서 불변이다(PRD 명시).
  */
 const ME_PROFILE_MENT_TIMEOUT_MS = 20_000;
+/**
+ * 베프 카드 per-request 타임아웃(ms) — 서버 AI 코멘트 최악 12초(재생성 컷오프 4 + 단위 8) + 조회 · 렌더 여유 8초.
+ * 봇은 코멘트 유무를 모르므로 항상 적용한다. 전역 10초는 다른 경로에서 불변이다.
+ */
+const BEST_FRIEND_CARD_TIMEOUT_MS = 20_000;
 
 /** N3 는 interaction 3초 데드라인 안에서 showModal 전에 호출된다 — 전역 10s 를 쓰면 데드라인을 넘긴다 */
 const AUTO_CHANNEL_NAME_INPUT_TIMEOUT_MS = 1_500;
@@ -413,7 +414,9 @@ export class BotApiClientService {
    * 닉네임·아바타 URL 등 개인정보가 액세스 로그(query string)에 남지 않도록 POST body로 전송한다.
    */
   async getMyBestFriends(options: GetMyBestFriendsOptions): Promise<BestFriendCardResponse> {
-    return this.post('/bot-api/co-presence/best-friends', options);
+    return this.post('/bot-api/co-presence/best-friends', options, {
+      timeout: BEST_FRIEND_CARD_TIMEOUT_MS,
+    });
   }
 
   /**
@@ -476,22 +479,6 @@ export class BotApiClientService {
   async getMeActivityDetail(guildId: string, userId: string): Promise<MeActivityDetailResponse> {
     const params = new URLSearchParams({ guildId, userId });
     return this.post(`/bot-api/me/activity-detail?${params.toString()}`, {});
-  }
-
-  /**
-   * [🏆 서버 리더보드] 버튼(F-VOICE-065) — 길드 레벨 TOP N 조회.
-   *
-   * @deprecated U9(F-LVL-26)에서 버튼 응답이 캔버스 카드로 교체되며 유일한 소비자가 사라졌다.
-   * 신규 코드는 `getLevelLeaderboardCard()`를 쓴다. 즉시 제거하지 않는 이유는 API·봇이 별도
-   * 컨테이너로 배포돼 롤아웃 창이 있고, 봇만 롤백될 때 구 봇이 그대로 동작하는 안전판이기
-   * 때문이다(계획 rank-command.md §8-1). 제거 시점은 롤아웃 안정화 후 별건.
-   */
-  async getGuildLevelLeaderboard(
-    guildId: string,
-    limit: number,
-  ): Promise<LevelLeaderboardResponse> {
-    const params = new URLSearchParams({ guildId, limit: String(limit) });
-    return this.get(`/bot-api/level/leaderboard?${params.toString()}`);
   }
 
   // ── Level (Rank / Leaderboard Cards, U9) ──

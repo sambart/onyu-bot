@@ -1,3 +1,4 @@
+import { SECONDS_PER_HOUR, SECONDS_PER_MINUTE } from '../constants/time';
 import {
   RECAP_AUTO_POST_END_MMDD,
   RECAP_WINDOW_END_MMDD,
@@ -7,8 +8,6 @@ import {
 import type { RecapHero, RecapWindowPhase } from '../types/year-end-recap';
 import { getKSTDateString } from './kst-date';
 
-const SECONDS_PER_HOUR = 3600;
-const SECONDS_PER_MINUTE = 60;
 const MIN_MESSAGE_COUNT_FOR_HERO = 1;
 
 /**

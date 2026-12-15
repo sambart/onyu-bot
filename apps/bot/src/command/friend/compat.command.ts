@@ -2,7 +2,7 @@ import { SlashCommandPipe } from '@discord-nestjs/common';
 import { Command, Handler, InteractionEvent } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
-import { parseLocale } from '@onyu/shared';
+import { MS_PER_SECOND, parseLocale } from '@onyu/shared';
 import { AttachmentBuilder, ChatInputCommandInteraction, GuildMember, type User } from 'discord.js';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -17,7 +17,6 @@ import {
   tryAcquireCompatSlot,
 } from './compat-cooldown';
 
-const MS_PER_SECOND = 1000;
 const COMPAT_ATTACHMENT_NAME = 'compat.png';
 const AVATAR_SIZE = 128;
 

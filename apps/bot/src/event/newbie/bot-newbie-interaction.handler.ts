@@ -10,6 +10,7 @@ import type {
   MocoRankResponse,
 } from '@onyu/bot-api-client';
 import { BotApiClientService } from '@onyu/bot-api-client';
+import { MS_PER_SECOND, toDurationParts } from '@onyu/shared';
 import { isAxiosError } from 'axios';
 import type {
   APIActionRowComponent,
@@ -36,8 +37,6 @@ const NEWBIE_CUSTOM_ID = {
   MOCO_REFRESH: 'newbie_moco:refresh:',
   MOCO_MY: 'newbie_moco:my:',
 } as const;
-
-const MS_PER_SECOND = 1000;
 
 /** A4 "내 진행도" 상태 → i18n 키 매핑 — newbie-template.constants.ts DEFAULT_STATUS_MAPPING과 정합 */
 const MISSION_STATUS_KEY: Record<MissionMyProgressStatus, string> = {
@@ -293,8 +292,7 @@ export class BotNewbieInteractionHandler {
   }
 
   private formatSecToHourMin(totalSec: number, locale: string): string {
-    const h = Math.floor(totalSec / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
+    const { hours: h, minutes: m } = toDurationParts(totalSec);
     if (m === 0) return this.i18n.t(locale, 'newbie.durationHour', { h });
     return this.i18n.t(locale, 'newbie.durationHourMin', { h, m });
   }

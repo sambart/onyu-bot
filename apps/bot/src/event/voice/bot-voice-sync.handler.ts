@@ -67,23 +67,22 @@ export class BotVoiceSyncHandler implements OnApplicationShutdown {
   async handleReady(): Promise<void> {
     this.logger.log('[VOICE-SYNC] Discord ready — waiting for API...');
 
-    // waitForApi()는 최초 1회에만 수행한다 — 주기 실행마다 재시도 대기하면 종료가 지연된다.
-    const isApiReady = await waitForApi(this.apiClient);
-    if (!isApiReady) {
-      this.logger.error('[VOICE-SYNC] API 연결 실패 — voice sync 중단');
-      return;
-    }
+    // ONYU-419(4축 감사 S-02 · N8) — 주기 sync 는 API 대기 결과와 무관하게 먼저 건다. 종전에는
+    // 대기(최대 60초)가 API 부팅(58~106초)보다 짧아 실패하면 interval 이 프로세스 수명 동안 생기지
+    // 않았다. `runSync` 는 길드별 전송 실패를 흡수하므로 API 가 아직 없을 때 돌아도 안전하다.
+    // 이 시점은 await 전이라 종료가 끼어들 창이 없다 — 이미 종료 중이면 걸지 않는다.
+    if (this.isShuttingDown) return;
+    this.intervalId = setInterval(() => void this.runSync(false), SYNC_INTERVAL_MS);
+
+    // waitForApi()는 최초 1회에만 수행한다. 상한 없이 기다리되 종료가 시작되면 멈춘다.
+    const isApiReady = await waitForApi(this.apiClient, {
+      shouldStop: () => this.isShuttingDown,
+    });
+    if (!isApiReady) return;
 
     this.logger.log('[VOICE-SYNC] API connected — syncing existing voice channel users...');
 
     await this.runSync(true);
-
-    // 종료 가드 — handleReady()는 waitForApi(최대 60초) + 최초 sync를 await하므로, 그 창 안에
-    // SIGTERM이 들어오면 onApplicationShutdown()이 먼저 돌아 아직 null인 intervalId를 clear한다.
-    // 가드가 없으면 여기서 "아무도 clear하지 않는" 타이머가 생겨 프로세스가 SIGKILL까지 살아남는다.
-    if (this.isShuttingDown) return;
-
-    this.intervalId = setInterval(() => void this.runSync(false), SYNC_INTERVAL_MS);
   }
 
   async onApplicationShutdown(): Promise<void> {

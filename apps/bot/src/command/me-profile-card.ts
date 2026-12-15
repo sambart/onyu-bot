@@ -4,7 +4,7 @@ import type {
   MeProfileCardSummary,
   MeProfileResponse,
 } from '@onyu/bot-api-client';
-import { ME_CARD_PERIOD_MAX_DAYS } from '@onyu/shared';
+import { ME_CARD_PERIOD_MAX_DAYS, toDurationParts } from '@onyu/shared';
 import {
   ActionRowBuilder,
   AttachmentBuilder,
@@ -151,14 +151,10 @@ export function buildProfileCardReply(
   };
 }
 
-const SECONDS_PER_HOUR = 3600;
-const SECONDS_PER_MINUTE = 60;
-
 /** 음성 시간을 「음성 N시간 M분」 / 「음성 M분」 으로 — 1시간 미만이면 분만 쓴다. */
 function formatVoiceSegment(i18n: BotI18nService, locale: string, voiceSec: number): string {
   const totalSec = Math.max(0, voiceSec);
-  const hours = Math.floor(totalSec / SECONDS_PER_HOUR);
-  const minutes = Math.floor((totalSec % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE);
+  const { hours, minutes } = toDurationParts(totalSec);
   const number = new Intl.NumberFormat(locale);
   return hours > 0
     ? i18n.t(locale, 'commands.meSummaryVoiceHours', {

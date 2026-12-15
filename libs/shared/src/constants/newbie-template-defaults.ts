@@ -1,4 +1,9 @@
 import { defineLocaleTable } from '../helpers/locale-table';
+import {
+  DISCORD_EMBED_DESCRIPTION_MAX,
+  DISCORD_EMBED_TITLE_MAX,
+  DISCORD_MESSAGE_CONTENT_MAX,
+} from './discord-limits';
 
 /**
  * 신입사용자(newbie) 미션/새싹 임베드 템플릿 기본값 + 허용 변수 단일 정본.
@@ -233,9 +238,9 @@ export const WELCOME_MISSION_VAR_NAMES = [
 
 /** 환영 메시지 필드별 최대 길이(코드포인트 기준) — Discord 한도. */
 export const WELCOME_TEXT_LIMITS = {
-  content: 2000,
-  embedTitle: 256,
-  embedDescription: 4096,
+  content: DISCORD_MESSAGE_CONTENT_MAX,
+  embedTitle: DISCORD_EMBED_TITLE_MAX,
+  embedDescription: DISCORD_EMBED_DESCRIPTION_MAX,
   thumbnailUrl: 2048,
 } as const;
 

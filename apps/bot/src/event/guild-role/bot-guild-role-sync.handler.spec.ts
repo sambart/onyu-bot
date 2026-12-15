@@ -205,7 +205,7 @@ describe('BotGuildRoleSyncHandler', () => {
       expect(apiClient.syncGuildRoles).toHaveBeenCalledTimes(2);
     });
 
-    it('waitForApi 실패(healthCheck 계속 reject) 시 어떤 길드의 syncGuild도 호출하지 않는다', async () => {
+    it('API 가 응답하지 않는 동안(healthCheck reject)에는 어떤 길드의 syncGuild 도 호출하지 않고, 응답하면 진행한다 (ONYU-419 — 대기 상한 없음)', async () => {
       vi.useFakeTimers();
       apiClient.healthCheck.mockRejectedValue(new Error('api down'));
       const guild = makeGuild([makeRole()]);
@@ -220,10 +220,15 @@ describe('BotGuildRoleSyncHandler', () => {
         .mockImplementation(() => undefined);
 
       const readyPromise = handler.handleReady();
-      await vi.runAllTimersAsync();
+      // 종전 60초 상한을 넘겨도 포기하지 않는다.
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(apiClient.syncGuildRoles).not.toHaveBeenCalled();
+
+      apiClient.healthCheck.mockResolvedValue(undefined);
+      await vi.advanceTimersByTimeAsync(30_000);
       await readyPromise;
 
-      expect(apiClient.syncGuildRoles).not.toHaveBeenCalled();
+      expect(apiClient.syncGuildRoles).toHaveBeenCalledTimes(1);
 
       vi.useRealTimers();
     });

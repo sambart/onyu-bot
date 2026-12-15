@@ -126,5 +126,8 @@
   "adminAssistScreenNotesLabel": "Información útil",
   "adminAssistScreenRedirectLabel": "Dime el nombre de un miembro y puedo analizarlo. Por ahora, puedes revisarlo en esta pantalla:",
   "adminAssistDiagnosisUnavailable": "No pudimos verificar el estado actual en este momento. Por favor, revisa estos elementos por tu cuenta.",
-  "adminAssistGuideLink": "📖 Guía: {url}"
+  "adminAssistGuideLink": "📖 Guía: {url}",
+  "adminAssistFactNoteTierServerPro": "Esta función está disponible en Onyu Server Pro",
+  "adminAssistFactNoteTierAuri": "Esta función está disponible en Onyu Auri",
+  "adminAssistFactNoteAudienceMember": "Los miembros del servidor también pueden ver esta función"
 }

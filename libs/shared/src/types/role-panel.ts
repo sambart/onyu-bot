@@ -1,5 +1,6 @@
 // 역할 패널 공유 타입·상수·헬퍼 (api/bot/web 공통 사용)
 
+import { DISCORD_BUTTONS_PER_ROW, DISCORD_MAX_BUTTONS } from '../constants/discord-limits';
 import { type SupportedLocale } from '../constants/locale';
 
 // ── Enum ──
@@ -65,10 +66,10 @@ export function parseRolePanelCustomId(
 // ── Discord 제약 상수 ──
 
 /** Discord ActionRow 5개 × 버튼 5개 = 메시지당 최대 25개 버튼 */
-export const ROLE_PANEL_MAX_BUTTONS = 25;
+export const ROLE_PANEL_MAX_BUTTONS = DISCORD_MAX_BUTTONS;
 
 /** Discord ActionRow 당 최대 버튼 수 */
-export const ROLE_PANEL_BUTTONS_PER_ROW = 5;
+export const ROLE_PANEL_BUTTONS_PER_ROW = DISCORD_BUTTONS_PER_ROW;
 
 /** Discord 버튼 label 최대 글자 수 */
 export const ROLE_PANEL_LABEL_MAX_LENGTH = 80;

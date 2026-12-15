@@ -124,6 +124,7 @@
   "adminAssistDiagnosisLabel": "Current server status",
   "adminAssistScreenStepsLabel": "Where to find it",
   "adminAssistScreenNotesLabel": "Good to know",
+  "adminAssistFactGuidanceLabel": "About your question",
   "adminAssistScreenRedirectLabel": "Tell me a member name and I can analyze it. For now, you can check it on this screen",
   "adminAssistDiagnosisUnavailable": "We couldn't check the current status right now. Please check these items yourself.",
   "adminAssistGuideLink": "📖 Guide: {url}",

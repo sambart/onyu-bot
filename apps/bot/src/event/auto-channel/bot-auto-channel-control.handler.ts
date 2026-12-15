@@ -13,6 +13,8 @@ import {
   type AutoChannelControlAction,
   buildAutoChannelControlLimitModalId,
   DEFAULT_LOCALE,
+  // Discord 채널 ID(snowflake) 형식 — EC-ACNI-68
+  DISCORD_SNOWFLAKE_PATTERN as CHANNEL_ID_PATTERN,
   MESSAGE_CODE,
 } from '@onyu/shared';
 import type { ButtonInteraction, Interaction, ModalSubmitInteraction } from 'discord.js';
@@ -27,9 +29,6 @@ import {
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
 import { resolveResultMessage } from '../../common/application/message-code-map';
-
-/** Discord 채널 ID(snowflake) 형식 — EC-ACNI-68. */
-const CHANNEL_ID_PATTERN = /^\d{17,20}$/;
 
 /** 정원 입력 최대 글자수(0~99 = 2자리). */
 const LIMIT_INPUT_MAX_LENGTH = String(AUTO_CHANNEL_USER_LIMIT_MAX).length;

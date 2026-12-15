@@ -92,7 +92,7 @@ export interface MeCoPresencePrivacyResponse {
 
 // ─────────────────────────────────────────────────────────────────────────
 // 관리자 대시보드(길드 전체 분석) 응답 타입 — F-COPRESENCE-007~013
-// 진실의 소스: apps/api/src/channel/voice/co-presence/co-presence-analytics.service.ts
+// 진실의 소스: apps/api/src/channel/voice/co-presence/application/co-presence-analytics.service.ts
 // ─────────────────────────────────────────────────────────────────────────
 
 /** GET /api/guilds/:guildId/co-presence/summary 응답 (F-COPRESENCE-007) */

@@ -3,10 +3,9 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { BotHealthSnapshotDto } from '@onyu/bot-api-client';
 import type { ProcessResourceMetrics } from '@onyu/shared';
+import { MS_PER_SECOND as UPTIME_MS_PER_SECOND } from '@onyu/shared';
 import { Client } from 'discord.js';
 import { collectDefaultMetrics, Gauge, Registry } from 'prom-client';
-
-const UPTIME_MS_PER_SECOND = 1000;
 
 // CPU% 계산 상수(no-magic-numbers 대응) — PLATFORM-HEALTH-RESOURCE-METRICS §2.7
 const MICROSECONDS_PER_MILLISECOND = 1000;

@@ -4,6 +4,7 @@ import type {
   AdminAssistDiagnosisStatus,
   AdminAssistExplanation,
   AdminAssistFactAnswer,
+  AdminAssistFactGuidance,
   AdminAssistFactNoteCode,
   AdminAssistFallback,
   AdminAssistGeneration,
@@ -14,9 +15,19 @@ import type {
 } from '@onyu/shared';
 import {
   BRAND_INT,
+  DISCORD_EMBED_DESCRIPTION_MAX as EMBED_DESCRIPTION_MAX,
+  DISCORD_EMBED_FIELD_VALUE_MAX as EMBED_FIELD_VALUE_MAX,
+  // Embed 총량 상한(title+description+모든 field name/value+footer+author 합, 6000자).
+  // 부분별(description/field) 상한은 각각 지켜도 여러 부분이 합쳐지면 이 총량을 넘을 수 있다 —
+  // 그러면 editReply 자체가 Discord API 에 거부되는데, 이미 API 호출(쿼터 소모)은 끝난 뒤라
+  // 사용자는 결과 없이 일반 오류만 본다(#659 리뷰 지적). `embedLength`는 discord.js 가
+  // `@discordjs/builders` 를 재수출하는 헬퍼로, Discord 가 세는 방식과 동일하게 계산한다.
+  DISCORD_EMBED_TOTAL_MAX as EMBED_TOTAL_MAX_LENGTH,
   isAdminAssistExecutableActionId,
   parseLocale,
   pickLocale,
+  // 초 단위를 분 단위 표시로 변환(코드베이스에 공용 duration 포맷터 부재 — 로컬 최소 구현)
+  SECONDS_PER_MINUTE,
   toPublicContentLocale,
   truncateByCodePoint,
 } from '@onyu/shared';
@@ -24,18 +35,6 @@ import { EmbedBuilder, embedLength } from 'discord.js';
 
 import type { BotI18nService } from '../../common/application/bot-i18n.service';
 
-/** Discord Embed description 상한(4096자) — `admin-assist-publish.service.ts:30` 관례 계승 */
-const EMBED_DESCRIPTION_MAX = 4096;
-/** Discord Embed field value 상한(1024자) */
-const EMBED_FIELD_VALUE_MAX = 1024;
-/**
- * Discord Embed 총량 상한(title+description+모든 field name/value+footer+author 합, 6000자).
- * 부분별(description/field) 상한은 각각 지켜도 여러 부분이 합쳐지면 이 총량을 넘을 수 있다 —
- * 그러면 editReply 자체가 Discord API 에 거부되는데, 이미 API 호출(쿼터 소모)은 끝난 뒤라
- * 사용자는 결과 없이 일반 오류만 본다(#659 리뷰 지적). `embedLength`는 discord.js 가
- * `@discordjs/builders` 를 재수출하는 헬퍼로, Discord 가 세는 방식과 동일하게 계산한다.
- */
-const EMBED_TOTAL_MAX_LENGTH = 6000;
 const ELLIPSIS = '…';
 const ELLIPSIS_LEN = ELLIPSIS.length;
 /** 필드에 나열할 파라미터/예시/후속질문 최대 줄 수(폭주 방지) */
@@ -56,6 +55,8 @@ const DIAGNOSIS_FIELD_ICON = '🩺';
 const SCREEN_STEPS_FIELD_ICON = '📍';
 const SCREEN_NOTES_FIELD_ICON = '📌';
 const SCREEN_REDIRECT_FIELD_ICON = '🧭';
+/** ONYU-453 — 성공 경로 사실 근거 답변(생성 문장) 필드 아이콘 */
+const FACT_GUIDANCE_FIELD_ICON = '💬';
 /** 상태 점검 항목 상태 아이콘 — 웹은 같은 상태를 텍스트 라벨(a11y)로 렌더한다 */
 const DIAGNOSIS_STATUS_ICON: Record<AdminAssistDiagnosisStatus, string> = {
   issue: '⚠️',
@@ -96,10 +97,12 @@ export function buildAdminAssistEmbed(
 ): EmbedBuilder {
   const embed = new EmbedBuilder().setColor(BRAND_INT);
   let settingsDeepLinkRelative: string | undefined;
-  let guideLinkLine: string | undefined;
+  let guideLinkLines: string[] = [];
   let screenLinkRelative: string | undefined;
   // ONYU-369(F-205) — 문서 근거 답변의 🔗 링크 줄(웹 절대 URL 이 될 상대경로) · 가이드 줄. 부재면 비어 Embed 가 바이트 동일하다.
   let factLinkRelatives: string[] = [];
+  // ONYU-453 — 성공 경로 사실 답변 필드군(생성 문장 · 위치 · 알아둘 점)의 위치. 총량 보정이 먼저 버린다.
+  let factFieldRange: FactFieldRange | undefined;
   const factAnswer = response.fallback?.factAnswer;
   const isFactAnswered = factAnswer?.state === 'answered';
 
@@ -110,7 +113,7 @@ export function buildAdminAssistEmbed(
     if (factAnswer) {
       const factParts = applyFactAnswer(embed, factAnswer, context);
       factLinkRelatives = factParts.linkRelatives;
-      guideLinkLine = factParts.guideLinkLine;
+      guideLinkLines = uniqueLines([factParts.guideLinkLine]);
     }
     // F-136 — 멤버 미지정 거절에 병설된 순위 화면 안내는 폴백 뒤 부록 필드 + 🔗 링크 줄로 붙인다
     if (response.resultStatus === 'rejected' && response.screenGuide) {
@@ -124,7 +127,14 @@ export function buildAdminAssistEmbed(
         // C-lite(F-094) — 설명·체크리스트·가이드 링크는 응답에 explanation 이 있을 때만 붙는다.
         // 없는 응답은 Embed 가 개정 전과 바이트 동일하다.
         if (response.recommendation && response.explanation) {
-          guideLinkLine = applyExplanation(embed, response.explanation, context);
+          const explanationGuideLine = applyExplanation(embed, response.explanation, context);
+          const factGuidance = response.explanation.factGuidance;
+          const factResult = factGuidance
+            ? applyFactGuidance(embed, factGuidance, context)
+            : undefined;
+          factLinkRelatives = factResult?.linkRelatives ?? [];
+          factFieldRange = factResult?.fieldRange;
+          guideLinkLines = uniqueLines([explanationGuideLine, factResult?.guideLinkLine]);
         }
         applyWebApplyHint(embed, response, context);
         break;
@@ -136,6 +146,12 @@ export function buildAdminAssistEmbed(
         break;
       case 'screen':
         screenLinkRelative = applyScreenGuide(embed, response.screenGuide, context);
+        if (response.screenGuide?.factGuidance) {
+          const factResult = applyFactGuidance(embed, response.screenGuide.factGuidance, context);
+          factLinkRelatives = factResult.linkRelatives;
+          factFieldRange = factResult.fieldRange;
+          guideLinkLines = uniqueLines([factResult.guideLinkLine]);
+        }
         break;
       default:
         // 방어적 분기 — 계약상 도달 불가(success/partial_success 는 항상 kind 를 동반한다)
@@ -170,7 +186,7 @@ export function buildAdminAssistEmbed(
   const extraLinkLines = [
     ...(settingsDeepLinkRelative ? [`${context.webUrl}${settingsDeepLinkRelative}`] : []),
     ...factLinkRelatives.map((relative) => `${context.webUrl}${relative}`),
-    ...(guideLinkLine ? [guideLinkLine] : []),
+    ...guideLinkLines,
     ...(screenLinkRelative ? [`${context.webUrl}${screenLinkRelative}`] : []),
   ];
   // 결정론 응답은 본문에 이미 지원 예시 · 후보가 있어 같은 문장의 후속 질문 줄을 뺀다(웹과 같은 규칙).
@@ -186,7 +202,7 @@ export function buildAdminAssistEmbed(
   if (response.resultStatus === 'success' || response.resultStatus === 'partial_success') {
     embed.setFooter({ text: context.i18n.t(context.locale, 'commands.adminAssistAiNotice') });
   }
-  enforceEmbedTotalLength(embed, followUpFieldIndex, context);
+  enforceEmbedTotalLength(embed, { followUpFieldIndex, factFieldRange }, context);
   return embed;
 }
 
@@ -510,6 +526,36 @@ function applyFallback(
   return fallback.suggestedAction?.settingsDeepLink;
 }
 
+/** 빈 값 제거 + 중복 제거(설명 가이드와 사실 가이드가 같은 줄이면 한 번만) */
+function uniqueLines(lines: Array<string | undefined>): string[] {
+  return [...new Set(lines.filter((line): line is string => line !== undefined))];
+}
+
+/** 사실 답변 필드군이 Embed fields 에서 차지한 연속 구간(추가 직후 기록 — 뒤에 붙는 필드는 앞 인덱스를 밀지 않는다) */
+interface FactFieldRange {
+  start: number;
+  count: number;
+}
+
+/**
+ * ONYU-453 성공 경로 사실 근거 답변 — 생성 문장 필드 1개 + 기존 `applyFactAnswer`(위치 · 알아둘 점) 재사용.
+ * 링크 · 가이드 줄은 호출자가 하단 🔗 에 합류시킨다.
+ */
+function applyFactGuidance(
+  embed: EmbedBuilder,
+  factGuidance: AdminAssistFactGuidance,
+  context: AdminAssistEmbedContext,
+): { linkRelatives: string[]; guideLinkLine: string | undefined; fieldRange: FactFieldRange } {
+  const start = embed.data.fields?.length ?? 0;
+  embed.addFields({
+    name: `${FACT_GUIDANCE_FIELD_ICON} ${context.i18n.t(context.locale, 'commands.adminAssistFactGuidanceLabel')}`,
+    value: truncateField(factGuidance.guidance),
+  });
+  const parts = applyFactAnswer(embed, factGuidance.factAnswer, context);
+  const count = (embed.data.fields?.length ?? 0) - start;
+  return { ...parts, fieldRange: { start, count } };
+}
+
 /**
  * 문서 근거 폴백(F-ADMIN-ASSIST-205) — 첫 `screen` 링크의 단계 → 📍 필드, 노트 → 📌 필드. 링크 href 는 하단 🔗 줄로,
  * 가이드는 기존 가이드 줄로 돌려준다. 문장은 전부 카탈로그 상수 · i18n 이다(모델 출력 아님).
@@ -636,8 +682,6 @@ function formatAnalysisMetrics(analysis: AdminAssistAnalysis): string[] {
   }
 }
 
-/** 초 단위를 분 단위 표시로 변환(코드베이스에 공용 duration 포맷터 부재 — 로컬 최소 구현) */
-const SECONDS_PER_MINUTE = 60;
 function formatMinutes(seconds: number): string {
   return `${Math.round(seconds / SECONDS_PER_MINUTE)}m`;
 }
@@ -689,19 +733,27 @@ function addFooter(
 
 /**
  * Embed 총량(6000자, `EMBED_TOTAL_MAX_LENGTH`)을 넘으면 보정한다. 보정 순서:
- * (a) 후속질문 필드를 줄 단위로 줄인다(0줄이면 필드 자체를 제거) → (b) 그래도 넘으면
+ * (a) 후속질문 필드를 줄 단위로 줄인다(0줄이면 필드 자체를 제거) → (b) 그래도 넘으면 ONYU-453 사실 답변
+ * 필드군(생성 문장 · 위치 · 알아둘 점)을 통째로 제거 → (c) 그래도 넘으면
  * description 을 추가 절단하고 절단 힌트 필드를 유지·신설한다. 링크·게시 힌트 필드 등
  * 나머지 필드는 끝까지 건드리지 않는다(필수 정보 보존).
  */
 function enforceEmbedTotalLength(
   embed: EmbedBuilder,
-  followUpFieldIndex: number | undefined,
+  targets: { followUpFieldIndex: number | undefined; factFieldRange: FactFieldRange | undefined },
   context: AdminAssistEmbedContext,
 ): void {
   if (embedLength(embed.data) <= EMBED_TOTAL_MAX_LENGTH) return;
 
+  // 사실 답변 필드군은 후속 칩 필드보다 앞 인덱스라, 칩을 줄이거나 제거해도 사실 구간 인덱스는 밀리지 않는다.
+  const { followUpFieldIndex, factFieldRange } = targets;
   if (followUpFieldIndex !== undefined) {
     shrinkFollowUpField(embed, followUpFieldIndex);
+  }
+  if (embedLength(embed.data) <= EMBED_TOTAL_MAX_LENGTH) return;
+
+  if (factFieldRange && factFieldRange.count > 0) {
+    embed.spliceFields(factFieldRange.start, factFieldRange.count);
   }
   if (embedLength(embed.data) <= EMBED_TOTAL_MAX_LENGTH) return;
 

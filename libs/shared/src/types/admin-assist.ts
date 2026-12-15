@@ -128,6 +128,19 @@ export interface AdminAssistExplanation {
   troubleshooting: string[];
   /** 웹 가이드 슬러그. 서버는 slug 만 내리고 경로·locale 접두는 클라이언트가 만든다 */
   guideSlug: string | null;
+  /** ONYU-453 — 사실 시트 근거 답변. 검증을 통과한 `answered` · `unsupported` 일 때만 존재(없으면 키 생략) */
+  factGuidance?: AdminAssistFactGuidance;
+}
+
+/**
+ * ONYU-453 — 성공 경로(설정형 · 화면 안내 + `usage_question`) 사실 근거 답변. 검증 통과 `answered` · `unsupported` 일
+ * 때만 응답에 실린다(`unknown` · 강등 · 스위치 off 는 필드 자체 생략).
+ */
+export interface AdminAssistFactGuidance {
+  /** LLM 생성 · 서버 검증 통과 문장(표시 전용 — 텍스트 노드로만 렌더) */
+  guidance: string;
+  /** 서버 조립 링크 · 노트 · 가이드(`state` 는 `answered` | `unsupported` 만) */
+  factAnswer: AdminAssistFactAnswer;
 }
 
 /**
@@ -377,6 +390,11 @@ export interface StructureLintMetrics {
      * 이때 notices 에 `activity_data_insufficient` 가 실리고 룰 ③④ finding 은 만들지 않는다.
      */
     activeChannelCount: number | null;
+    /**
+     * Onyu 서버 구조 설계가 보관한 채널 수(빌드 원장 기준 — ONYU-446). 룰 ③ · ④ 의 모집단(`channelCount`)에서 빠진
+     * 채널이며 카드에 "보관됨 N" 으로 따로 표기한다. 옵셔널 — 이 필드 도입 전 이력 응답에는 없다.
+     */
+    archivedChannelCount?: number;
     /** 역할 스냅샷 기준 시각(ISO) — 신선도 무관하게 항상 병기(§0-3 완화 ②). 역할 0건이면 null */
     roleSyncedAt: string | null;
   };
@@ -492,6 +510,8 @@ export interface AdminAssistScreenGuide {
   notes: string[];
   /** 대시보드 상대 경로(locale 접두 없음, `/` 로 시작). 링크 없는 항목(설명 전용)은 null */
   link: string | null;
+  /** ONYU-453 — `kind==='screen'` 성공 응답 한정 사실 시트 근거 답변(F-136 병설 화면 안내에는 싣지 않는다) */
+  factGuidance?: AdminAssistFactGuidance;
 }
 
 export interface AdminAssistRecommendResponse {
@@ -592,6 +612,11 @@ export interface AdminAssistCatalogResponse {
    * 1개를 단일 소스로 쓴다. 옵셔널 — 구버전 API 대응(off로 취급).
    */
   isLimitedDialogueEnabled?: boolean;
+  /**
+   * ONYU-446 — 서버 구조 설계 · 리모델링 스위치가 모두 on 인가. 구조 점검(Q8) 분석 카드가 리모델링 진입 링크를 그릴지
+   * 정한다. 옵셔널 — 구버전 API 대응(off 로 취급).
+   */
+  isServerBuildRemodelEnabled?: boolean;
 }
 
 /**

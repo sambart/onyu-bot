@@ -1,7 +1,7 @@
 import { On } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService, type VoiceStateUpdateDto } from '@onyu/bot-api-client';
-import { isObfuscatedChannel } from '@onyu/shared';
+import { isObfuscatedChannel, sleep } from '@onyu/shared';
 import { ActivityType, type GuildMember, type VoiceState } from 'discord.js';
 
 import { BotVoiceSendQueue } from './bot-voice-send-queue';
@@ -239,7 +239,7 @@ export class BotVoiceStateDispatcher {
   }
 
   private delay(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+    return sleep(ms);
   }
 
   /** member.presence.activities에서 ActivityType.Playing 추출 */
