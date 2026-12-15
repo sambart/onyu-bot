@@ -8,6 +8,20 @@ export interface RecapHero {
   value: number; // 정수(버림)
 }
 
+/**
+ * W1 베프(F-RECAP-006 웹 표면, ONYU-456) — 봇 공개 PNG 와 같은 resolver 판정 결과.
+ * `peerId`·사용자 ID 는 어느 상태에도 없다. `anonymous` 에는 이름·아바타 키 자체가 없다(아바타 URL 에 사용자 ID 가 들어 있다).
+ */
+export type MeRecapBestFriend =
+  | {
+      state: 'named';
+      displayName: string;
+      avatarUrl: string | null; // null = 아바타 없음 → 웹 실루엣
+      minutes: number;
+      meetDays: number;
+    }
+  | { state: 'anonymous'; minutes: number; meetDays: number };
+
 /** W1 `data` — 스냅샷 payload v1 의 1차 노출분만. peerId·weekdayDist 없음 — 월별·채널 TOP 은 2026 무료 1회(F-RECAP-013) */
 export interface MeRecapData {
   voiceSeconds: number;
@@ -20,7 +34,7 @@ export interface MeRecapData {
   peakWeekday: { index: number; ratio: number } | null; // 0=월 … 6=일
   topGame: { gameName: string; minutes: number } | null;
   hottestMonth: { month: number; seconds: number } | null; // 1~12
-  bestFriend: { minutes: number; meetDays: number } | null; // 항상 익명 — 식별 키 없음
+  bestFriend: MeRecapBestFriend | null; // 상태형 — 이름·아바타는 named 일 때만
   topChannels: Array<{ channelName: string; seconds: number }>; // ≤5 · 내림차순 · channelId 없음 · 없으면 []
   monthly: Array<{ voiceSeconds: number; messageCount: number }>; // 항상 12칸 · index 0 = 1월
   activityType: {

@@ -170,7 +170,7 @@ export interface OverviewDwellDto {
 
 // ── 설정형 도메인 자동 동작 계측 (AUTO-ACTION, F-USAGE-035~048) ──
 
-/** 자동 동작 도메인 화이트리스트 7종 (F-USAGE-035) — auto_action_daily.domain varchar(20) */
+/** 자동 동작 도메인 화이트리스트 8종 (F-USAGE-035) — auto_action_daily.domain varchar(20) */
 export const AUTO_ACTION_DOMAINS = [
   'sticky-message',
   'status-prefix',
@@ -179,10 +179,12 @@ export const AUTO_ACTION_DOMAINS = [
   'newbie',
   'level',
   'inactive-member',
+  // 관리 로그 게시 경로 관측(F-ADMIN-LOG-016, ONYU-72) — 관측 전용 도메인(AUTO_ACTION_TELEMETRY_DOMAINS)
+  'admin-log',
 ] as const;
 export type AutoActionDomain = (typeof AUTO_ACTION_DOMAINS)[number];
 
-/** 액션 화이트리스트 21종(도메인 간 재사용 있음) — auto_action_daily.action varchar(24) */
+/** 액션 화이트리스트 25종(도메인 간 재사용 있음) — auto_action_daily.action varchar(24) */
 export const AUTO_ACTION_TYPES = [
   'repost',
   'apply',
@@ -212,13 +214,18 @@ export const AUTO_ACTION_TYPES = [
   'repost-failed',
   'prefix-failed',
   'role-failed',
+  // 관리 로그 게시 · 상한 DROP · 자동 비활성화 · 전송 실패(2026-12-15, ONYU-72, F-ADMIN-LOG-016)
+  'posted',
+  'dropped',
+  'auto-disabled',
+  'send-failed',
 ] as const;
 export type AutoActionType = (typeof AUTO_ACTION_TYPES)[number];
 
 /**
- * 도메인별 허용 액션 맵 — 22개 유효 조합의 유일 정본(F-USAGE-035 표).
+ * 도메인별 허용 액션 맵 — 26개 유효 조합의 유일 정본(F-USAGE-035 표).
  * 목록 밖 조합은 AutoActionUsageService.record()가 Redis 미접근 + 경고 로그만 남기고 drop 한다
- * (카디널리티 방어선, F-USAGE-044 — 하루 최대 활성 키 수 = 22 × 활성 길드 수).
+ * (카디널리티 방어선, F-USAGE-044 — 하루 최대 활성 키 수 = 26 × 활성 길드 수).
  */
 export const AUTO_ACTION_ALLOWED: Record<AutoActionDomain, readonly AutoActionType[]> = {
   'sticky-message': ['repost', 'repost-failed'],
@@ -236,7 +243,29 @@ export const AUTO_ACTION_ALLOWED: Record<AutoActionDomain, readonly AutoActionTy
   ],
   level: ['role-granted', 'announced'],
   'inactive-member': ['auto-role-added', 'auto-role-removed', 'auto-role-revoked'],
+  'admin-log': ['posted', 'dropped', 'auto-disabled', 'send-failed'],
 };
+
+/**
+ * 관측 전용 도메인 — 다른 자동 조치의 결과 통지이거나 유실 · 실패 신호라 "Onyu 가 대신 한 일" 합계
+ * (주간 리포트 다이제스트 · 첫 가치 카드 · 슈퍼어드민 길드별 자동 동작 합계)에 넣지 않는다(ONYU-72).
+ * 넣으면 같은 일을 두 번 세거나(비활동 자동 조치 + 그 요약 게시) DROP 을 성과로 센다.
+ * 도메인 × 액션 분포(슈퍼어드민 길드 상세)에는 그대로 보인다.
+ */
+export const AUTO_ACTION_TELEMETRY_DOMAINS = [
+  'admin-log',
+] as const satisfies readonly AutoActionDomain[];
+export type AutoActionTelemetryDomain = (typeof AUTO_ACTION_TELEMETRY_DOMAINS)[number];
+/** 사용자 화면의 "자동 조치" 합계에 들어가는 도메인 */
+export type ReportedAutoActionDomain = Exclude<AutoActionDomain, AutoActionTelemetryDomain>;
+
+/** 사용자 화면 합계에 넣는 도메인인지 — 관측 전용 도메인이면 false */
+export function isReportedAutoActionDomain(
+  domain: AutoActionDomain,
+): domain is ReportedAutoActionDomain {
+  const telemetryDomains: readonly string[] = AUTO_ACTION_TELEMETRY_DOMAINS;
+  return !telemetryDomains.includes(domain);
+}
 
 /**
  * (domain, action) 조합이 F-USAGE-035 닫힌 어휘에 있는지 — record()/DTO 검증 단일 소스.

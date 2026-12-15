@@ -2,9 +2,10 @@ import type {
   WeeklyReportFailureReason,
   WeeklyReportMissingPermission,
 } from '../constants/weekly-report-failure-reason';
+import type { SettingsAutoActionDomain } from './overview';
 
 /**
- * 관리 로그 채널 공유 계약 (F-ADMIN-LOG-001~011).
+ * 관리 로그 채널 공유 계약 (F-ADMIN-LOG-001~011 · 017 · 020).
  * 정본: docs/plans/guild-admin-log-channel.md §3 "PII 불변식을 타입으로 봉인하는 방법".
  *
  * `libs/shared` 는 `apps/api` 를 참조할 수 없으므로, 도메인 엔티티(멤버 표시명을 가진 객체)가
@@ -25,7 +26,8 @@ export type AdminLogKind =
   | 'moco_rank_auto_disabled' // 새싹 사냥 순위 채널 접근 불가로 자동 갱신 비활성화
   | 'newbie_mission_reward_failed' // 훅 신입 미션 완료 보상 역할 부여 실패 (집계 윈도우 미적용)
   | 'inactive_role_hierarchy_violation' // 비활동 저장 역할 위계 위반(F-INACTIVE-016 ③) — 알림 전용, KST 일 1회
-  | 'newbie_welcome_permission_blocked'; // 훅⑬ F-ADMIN-LOG-020 환영 메시지 연속 권한 실패 — 쿨다운 7일
+  | 'newbie_welcome_permission_blocked' // 훅⑬ F-ADMIN-LOG-020 환영 메시지 연속 권한 실패 — 쿨다운 7일
+  | 'settings_channel_deleted'; // 훅⑪ F-ADMIN-LOG-017 채널 삭제로 영향받은 설정 통보 — 보조 신호
 
 /**
  * 역할 조치 실패 사유 — `apps/api` 의 `RoleFailureReason`(`inactive-member-role-failure.ts`) 와 값이
@@ -117,6 +119,11 @@ export interface AdminLogPayloadMap {
     missingPermissions: NewbieWelcomeMissingPermission[];
     failStreak: number;
   };
+  /**
+   * 삭제된 채널 ID 와 영향받은 설정 종류만(F-ADMIN-LOG-017 §5) — 채널 이름 · 설정 행 번호(targetRef) ·
+   * 멤버 정보는 싣지 않는다. domains 는 관리 로그(adminLog) 를 빼고 중복 제거한 활성 설정 종류다.
+   */
+  settings_channel_deleted: { channelId: string; domains: SettingsAutoActionDomain[] };
 }
 
 /**

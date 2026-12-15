@@ -5,6 +5,7 @@ export * from './auto-channel-name';
 export * from './auto-channel-notice';
 export * from './channel-obfuscation';
 export * from './duration';
+export * from './error';
 export * from './guards';
 export * from './interpolate';
 export * from './is-one-of';

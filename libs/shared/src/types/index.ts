@@ -173,14 +173,6 @@ export type {
   ServerBuildWiringSuggestion,
   ServerBuildWiringTarget,
 } from './admin-assist-server-build';
-
-export interface PaginatedResponse<T> {
-  total: number;
-  page: number;
-  limit: number;
-  items: T[];
-}
-
 export type {
   GuildMemberLeaveLogEventType,
   GuildMemberLeaveLogSource,
@@ -611,6 +603,7 @@ export type {
   AdminSuggestionSurface,
   AutoActionDomain,
   AutoActionRecordDto,
+  AutoActionTelemetryDomain,
   AutoActionType,
   ColorScheme,
   ColorSchemeDto,
@@ -636,6 +629,7 @@ export type {
   ReferrerGroup,
   ReportActionClickDto,
   ReportActionClickSurface,
+  ReportedAutoActionDomain,
   WebVitalsDto,
   WebVitalsMetric,
 } from './usage-analytics';
@@ -648,6 +642,7 @@ export {
   ADMIN_VISIT_WEEKLY_TRACKING_START_WEEK,
   AUTO_ACTION_ALLOWED,
   AUTO_ACTION_DOMAINS,
+  AUTO_ACTION_TELEMETRY_DOMAINS,
   AUTO_ACTION_TYPES,
   buildRecapEntryQuery,
   COLOR_SCHEME_SURFACES,
@@ -664,6 +659,7 @@ export {
   isLockWallFeatureKey,
   isRecapUsageEventKey,
   isReportActionClickSurface,
+  isReportedAutoActionDomain,
   LANDING_EVENT_TYPES,
   LOCK_WALL_FEATURE_KEYS,
   MULTI_GUILD_LOGIN_BUCKETS,
@@ -707,6 +703,7 @@ export type {
   GuildRecapPostRequest,
   GuildRecapPostResponse,
   GuildRecapStatusResponse,
+  MeRecapBestFriend,
   MeRecapBotResponse,
   MeRecapCardResponse,
   MeRecapData,

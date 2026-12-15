@@ -130,12 +130,6 @@ export const D8_PRO_EQUIVALENT_THRESHOLD = 10;
 /** D8 트리거에 필요한 연속 충족 개월 수. */
 export const D8_REQUIRED_CONSECUTIVE_MONTHS = 3;
 
-/** 플랜·주기별 청구 개월 수. */
-export const PLAN_PERIOD_MONTHS = {
-  pro: { month: 1, year: 12 },
-  plus: { 1: 1, 3: 3, 6: 6, 12: 12 },
-} as const;
-
 const PRICE_CURRENCIES = ['KRW', 'USD'] as const;
 const PRO_CYCLES = ['month', 'year'] as const;
 const PLUS_CYCLES = [1, 3, 6, 12] as const;
