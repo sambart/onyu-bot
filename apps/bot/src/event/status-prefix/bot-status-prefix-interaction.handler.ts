@@ -1,26 +1,26 @@
 import { On } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
+import { getErrorMessage } from '@onyu/shared';
 import {
   type ButtonInteraction,
   DiscordAPIError,
   type GuildMember,
   Interaction,
   MessageFlags,
+  RESTJSONErrorCodes,
 } from 'discord.js';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
 import { resolveResultMessage } from '../../common/application/message-code-map';
 import { isGuildMember } from '../../common/util/guild-member.util';
+import { respondWithErrorNotice } from '../../common/util/interaction-response.util';
 
 const CUSTOM_ID_PREFIX = {
   APPLY: 'status_prefix:',
   RESET: 'status_reset:',
 } as const;
-
-/** Discord REST API 에러 코드 — Missing Permissions */
-const DISCORD_ERR_MISSING_PERMISSIONS = 50013;
 
 /** member.setNickname() 시도 결과 — 권한 오류와 그 외 오류를 구분한다 */
 type SetNicknameOutcome = 'ok' | 'no_permission' | 'other_error';
@@ -185,7 +185,10 @@ export class BotStatusPrefixInteractionHandler {
       return 'ok';
     } catch (error) {
       this.logSetNicknameFailure(member, nickname, error);
-      if (error instanceof DiscordAPIError && error.code === DISCORD_ERR_MISSING_PERMISSIONS) {
+      if (
+        error instanceof DiscordAPIError &&
+        error.code === RESTJSONErrorCodes.MissingPermissions
+      ) {
         return 'no_permission';
       }
       return 'other_error';
@@ -197,7 +200,7 @@ export class BotStatusPrefixInteractionHandler {
     const detail =
       error instanceof DiscordAPIError
         ? `code=${error.code} status=${error.status}`
-        : `message=${error instanceof Error ? error.message : String(error)}`;
+        : `message=${getErrorMessage(error)}`;
     this.logger.warn(
       `[STATUS_PREFIX] setNickname failed: guild=${member.guild?.id} member=${member.id} nicknameLength=${nickname.length} ${detail}`,
     );
@@ -209,7 +212,7 @@ export class BotStatusPrefixInteractionHandler {
    */
   private rollbackApply(guildId: string, memberId: string): void {
     this.apiClient.resetStatusPrefix({ guildId, memberId }).catch((err: unknown) => {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = getErrorMessage(err);
       this.logger.warn(
         `[STATUS_PREFIX] rollback failed: guild=${guildId} member=${memberId} - ${message}`,
       );
@@ -217,15 +220,11 @@ export class BotStatusPrefixInteractionHandler {
   }
 
   private async replyError(interaction: ButtonInteraction, locale: string): Promise<void> {
-    const content = this.i18n.t(locale, 'errors.genericError');
-    try {
-      if (interaction.deferred || interaction.replied) {
-        await interaction.editReply({ content });
-      } else {
-        await interaction.reply({ flags: MessageFlags.Ephemeral, content });
-      }
-    } catch {
-      // Discord 응답 자체가 실패한 경우 무시
-    }
+    await respondWithErrorNotice(
+      interaction,
+      this.i18n.t(locale, 'errors.genericError'),
+      this.logger,
+      { failureLog: 'silent' },
+    );
   }
 }

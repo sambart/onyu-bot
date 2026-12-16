@@ -6,12 +6,14 @@
 import { Logger } from '@nestjs/common';
 import type { BotApiClientService, MeProfileResponse } from '@onyu/bot-api-client';
 import type { ChatInputCommandInteraction, GuildMember } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../common/application/locale-resolver.service';
 import { MeCommand } from './me.command';
 import { MeCardPeriodOption, MeCommandDto, MeViewOption } from './me.dto';
+import { resetRecapCooldown } from './me-recap-cooldown';
 
 const GUILD_ID = 'guild-1';
 const USER_ID = 'user-1';
@@ -48,6 +50,10 @@ describe('MeCommand', () => {
   let apiClient: { getMeProfile: Mock; getRecapCard: Mock; getBadgeCollectionCard: Mock };
 
   beforeEach(() => {
+    // 결산 노출 창 밖으로 시계를 고정한다 — 창 안이면 기본 카드에 /결산 안내 줄이 붙는다(ONYU-458)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
+    resetRecapCooldown();
     apiClient = {
       getMeProfile: vi.fn().mockResolvedValue(profileResponse()),
       getRecapCard: vi.fn(),
@@ -69,6 +75,10 @@ describe('MeCommand', () => {
         getUserLocale: vi.fn().mockResolvedValue({ locale: null }),
       } as unknown as BotApiClientService),
     );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('LocaleResolverService.resolve 결과를 getMeProfile options.locale로 전달한다(ko)', async () => {
@@ -250,7 +260,7 @@ describe('MeCommand', () => {
           expect(interaction.followUp).toHaveBeenCalledTimes(1);
           expect(interaction.followUp).toHaveBeenCalledWith({
             content: LOCKED_NOTICE_30,
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
           });
         },
       );
@@ -392,6 +402,45 @@ describe('MeCommand', () => {
       expect(apiClient.getMeProfile).not.toHaveBeenCalled();
     });
 
+    it('창 안의 기본(레벨) 카드 content 에 /결산 안내 1줄을 덧붙인다(ONYU-458 N4)', async () => {
+      vi.setSystemTime(new Date('2026-12-20T03:00:00Z'));
+      const interaction = makeInteraction();
+
+      await command.onMe(interaction, new MeCommandDto());
+
+      const call = (interaction.editReply as Mock).mock.calls[0][0] as {
+        content: string;
+        files: unknown[];
+      };
+      expect(call.files).toHaveLength(1);
+      expect(call.content.split('\n').at(-1)).toBe(
+        '🎁 /결산 (/recap) 으로 내 연말 결산 카드도 채널에 올려 보세요',
+      );
+    });
+
+    it('창 안이어도 무활동 텍스트 응답(카드 없음)에는 안내를 붙이지 않는다', async () => {
+      vi.setSystemTime(new Date('2026-12-20T03:00:00Z'));
+      apiClient.getMeProfile.mockResolvedValue(profileResponse({ data: null, days: 15 }));
+      const interaction = makeInteraction();
+
+      await command.onMe(interaction, new MeCommandDto());
+
+      const call = (interaction.editReply as Mock).mock.calls[0][0] as { content: string };
+      expect(call.content).toBe('최근 15일간 음성 채널 활동 기록이 없습니다.');
+    });
+
+    it('창 안이어도 레거시 음성 카드(보기:음성)에는 안내를 붙이지 않는다', async () => {
+      vi.setSystemTime(new Date('2026-12-20T03:00:00Z'));
+      const interaction = makeInteraction();
+      const dto = new MeCommandDto();
+      dto.view = MeViewOption.Voice;
+
+      await command.onMe(interaction, dto);
+
+      const call = (interaction.editReply as Mock).mock.calls[0][0] as { content: string };
+      expect(call.content).not.toContain('/결산');
+    });
+
     it('level/voice 뷰는 recap 분기로 빠지지 않는다(무회귀)', async () => {
       const interaction = makeInteraction();
       const dto = new MeCommandDto();
@@ -425,7 +474,9 @@ describe('MeCommand', () => {
       await command.onMe(interaction, dto);
 
       expect(apiClient.getBadgeCollectionCard).not.toHaveBeenCalled();
-      expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ ephemeral: true }));
+      expect(interaction.reply).toHaveBeenCalledWith(
+        expect.objectContaining({ flags: MessageFlags.Ephemeral }),
+      );
     });
 
     it('level/voice/미지정 뷰는 뱃지 분기로 빠지지 않는다(T-C6)', async () => {
@@ -466,7 +517,7 @@ describe('MeCommand', () => {
     expect(interaction.editReply).not.toHaveBeenCalled();
     expect(interaction.reply).toHaveBeenCalledWith({
       content: '프로필 조회 중 오류가 발생했습니다.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   });
 

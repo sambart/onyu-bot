@@ -10,7 +10,8 @@ import 'reflect-metadata';
 
 import type { BotApiClientService } from '@onyu/bot-api-client';
 import type { ChatInputCommandInteraction, GuildMember } from 'discord.js';
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { MessageFlags } from 'discord.js';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../common/application/locale-resolver.service';
@@ -69,7 +70,14 @@ describe('ProfileCommand', () => {
     let command: ProfileCommand;
     let apiClient: { getMeProfile: Mock; getBadgeCollectionCard: Mock };
 
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     beforeEach(() => {
+      // 결산 노출 창 밖으로 시계를 고정한다 — 창 안이면 기본 카드에 /결산 안내 줄이 붙는다(ONYU-458)
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
       apiClient = {
         getBadgeCollectionCard: vi.fn().mockResolvedValue({
           ok: true,
@@ -151,7 +159,7 @@ describe('ProfileCommand', () => {
 
       expect(interaction.followUp).toHaveBeenCalledTimes(1);
       expect(interaction.followUp).toHaveBeenCalledWith(
-        expect.objectContaining({ ephemeral: true }),
+        expect.objectContaining({ flags: MessageFlags.Ephemeral }),
       );
     });
 

@@ -1,15 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService, type BotRolePanelConfigDto } from '@onyu/bot-api-client';
 import { RolePanelButtonMode, type SupportedLocale } from '@onyu/shared';
-import { DiscordAPIError, GuildMember } from 'discord.js';
+import { DiscordAPIError, GuildMember, RESTJSONErrorCodes } from 'discord.js';
 
 import { acquireLock, releaseLock } from './role-panel-toggle-lock';
-
-/** Discord REST API 에러 코드 — Missing Permissions */
-const DISCORD_ERR_MISSING_PERMISSIONS = 50013;
-
-/** Discord REST API 에러 코드 — Unknown Role */
-const DISCORD_ERR_UNKNOWN_ROLE = 10011;
 
 /** Discord REST HTTP 상태 코드 — Forbidden (권한 없음) */
 const DISCORD_HTTP_FORBIDDEN = 403;
@@ -338,13 +332,13 @@ export class RolePanelInteractionService {
       );
 
       if (
-        error.code === DISCORD_ERR_MISSING_PERMISSIONS ||
+        error.code === RESTJSONErrorCodes.MissingPermissions ||
         error.status === DISCORD_HTTP_FORBIDDEN
       ) {
         return 'NO_PERMISSION';
       }
 
-      if (error.code === DISCORD_ERR_UNKNOWN_ROLE) {
+      if (error.code === RESTJSONErrorCodes.UnknownRole) {
         return 'UNKNOWN_ROLE';
       }
     }
@@ -370,13 +364,13 @@ export class RolePanelInteractionService {
       );
 
       if (
-        error.code === DISCORD_ERR_MISSING_PERMISSIONS ||
+        error.code === RESTJSONErrorCodes.MissingPermissions ||
         error.status === DISCORD_HTTP_FORBIDDEN
       ) {
         return { status: 'NO_PERMISSION' };
       }
 
-      if (error.code === DISCORD_ERR_UNKNOWN_ROLE) {
+      if (error.code === RESTJSONErrorCodes.UnknownRole) {
         return { status: 'UNKNOWN_ROLE' };
       }
     }

@@ -29,7 +29,7 @@ interface FakeMessage {
   member: { displayName: string } | null;
   system: boolean;
   webhookId: string | null;
-  channel: { name: string; isThread: () => boolean };
+  channel: { name: string; isThread: () => boolean; parentId?: string | null };
 }
 
 function makeMessage(overrides: Partial<FakeMessage> = {}): Message {
@@ -166,6 +166,41 @@ describe('BotMessageCountHandler', () => {
     const payload = apiClient.sendMessageCounted.mock.calls[0][0];
     expect(payload.isThread).toBe(true);
     expect(payload.channelId).toBe('thread-1');
+  });
+
+  it('스레드 메시지는 부모 채널 ID 를 parentChannelId 로 함께 보낸다 (ONYU-481)', async () => {
+    const message = makeMessage({
+      channelId: 'thread-1',
+      channel: { name: 'thread-general', isThread: () => true, parentId: 'parent-1' },
+    });
+
+    await handler.handleMessageCreate(message);
+
+    const payload = apiClient.sendMessageCounted.mock.calls[0][0];
+    expect(payload.channelId).toBe('thread-1');
+    expect(payload.parentChannelId).toBe('parent-1');
+  });
+
+  it('부모가 없는 스레드는 parentChannelId 필드를 싣지 않는다', async () => {
+    const message = makeMessage({
+      channelId: 'thread-1',
+      channel: { name: 'thread-general', isThread: () => true, parentId: null },
+    });
+
+    await handler.handleMessageCreate(message);
+
+    expect(apiClient.sendMessageCounted.mock.calls[0][0]).not.toHaveProperty('parentChannelId');
+  });
+
+  it('일반 채널 메시지는 parentId 가 있어도 parentChannelId 를 싣지 않는다', async () => {
+    // 텍스트 채널의 parentId 는 카테고리다 — 스레드가 아니면 XP 규칙 상속 대상이 아니다
+    const message = makeMessage({
+      channel: { name: 'general', isThread: () => false, parentId: 'category-1' },
+    });
+
+    await handler.handleMessageCreate(message);
+
+    expect(apiClient.sendMessageCounted.mock.calls[0][0]).not.toHaveProperty('parentChannelId');
   });
 
   it('일시 실패(네트워크 오류) 시 지연 후 1회 재시도한다', async () => {

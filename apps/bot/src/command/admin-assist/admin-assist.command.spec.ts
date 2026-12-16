@@ -13,6 +13,7 @@
 import type { AdminAssistRecommendationResult, BotApiClientService } from '@onyu/bot-api-client';
 import type { AdminAssistRecommendResponse } from '@onyu/shared';
 import type { ChatInputCommandInteraction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -107,7 +108,9 @@ describe('AdminAssistCommand', () => {
 
     await command.onAdminAssist(interaction, new AdminAssistCommandDto());
 
-    expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ ephemeral: true }));
+    expect(interaction.reply).toHaveBeenCalledWith(
+      expect.objectContaining({ flags: MessageFlags.Ephemeral }),
+    );
     expect(apiClient.getAdminAssistRecommendation).not.toHaveBeenCalled();
     expect(interaction.deferReply).not.toHaveBeenCalled();
   });
@@ -121,7 +124,9 @@ describe('AdminAssistCommand', () => {
 
     await command.onAdminAssist(interaction, new AdminAssistCommandDto());
 
-    expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ ephemeral: true }));
+    expect(interaction.reply).toHaveBeenCalledWith(
+      expect.objectContaining({ flags: MessageFlags.Ephemeral }),
+    );
     expect(apiClient.getAdminAssistRecommendation).not.toHaveBeenCalled();
   });
 
@@ -144,7 +149,7 @@ describe('AdminAssistCommand', () => {
 
     await command.onAdminAssist(interaction, new AdminAssistCommandDto());
 
-    expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+    expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
   });
 
   it('🔒 userId 는 언제나 interaction.user.id 다 — SDK 호출에 실행자 id 만 전달한다', async () => {

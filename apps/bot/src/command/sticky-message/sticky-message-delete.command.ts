@@ -7,6 +7,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ChatInputCommandInteraction,
+  MessageFlags,
   PermissionFlagsBits,
 } from 'discord.js';
 
@@ -53,7 +54,7 @@ export class StickyMessageDeleteCommand {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
       await interaction.reply({
         content: this.i18n.t(locale, 'errors.manageGuildOnly'),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -62,7 +63,7 @@ export class StickyMessageDeleteCommand {
     if (!guildId) {
       await interaction.reply({
         content: this.i18n.t(locale, 'errors.guildOnly'),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -71,7 +72,7 @@ export class StickyMessageDeleteCommand {
       const channel = interaction.options.getChannel('channel', true);
 
       // 첫 응답도 try 안에 둔다 — 밖이면 실패 시 "응답 없음"(감사 A12)
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       const configsResponse = await this.apiClient.getStickyMessageConfigs(guildId);
       const count = (configsResponse.data ?? []).filter(

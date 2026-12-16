@@ -3,7 +3,7 @@ import { Command, Handler, InteractionEvent } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
 import { parseLocale } from '@onyu/shared';
-import { ChatInputCommandInteraction, GuildMember } from 'discord.js';
+import { ChatInputCommandInteraction, GuildMember, MessageFlags } from 'discord.js';
 
 import { BotI18nService } from '../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../common/application/locale-resolver.service';
@@ -15,7 +15,7 @@ import {
   fetchMeProfileCard,
   shouldNotifyLockedPeriod,
 } from './me-profile-card';
-import { handleRecapView } from './me-recap-card';
+import { buildRecapCommandHint, handleRecapView } from './me-recap-card';
 
 @Command({
   name: 'me',
@@ -55,7 +55,7 @@ export class MeCommand {
       if (!interaction.guildId) {
         await interaction.reply({
           content: this.i18n.t(locale, 'errors.guildOnly'),
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
         });
         return;
       }
@@ -119,6 +119,13 @@ export class MeCommand {
         attachmentName: 'profile.png',
         displayName,
       });
+      // 기본(레벨) 카드가 붙은 응답에만 결산 전용 커맨드 안내 1줄 — 창 안에서만(ONYU-458 N4).
+      // 레거시 음성 카드 · 무활동 텍스트 응답(카드 없음)에는 붙이지 않는다.
+      const isRecapHintTarget = dto.view !== MeViewOption.Voice && Boolean(result.data);
+      const recapHint = isRecapHintTarget ? buildRecapCommandHint(this.i18n, locale) : null;
+      if (recapHint) {
+        reply.content = reply.content ? `${reply.content}\n${recapHint}` : recapHint;
+      }
 
       await interaction.editReply(reply);
 
@@ -147,7 +154,7 @@ export class MeCommand {
     try {
       await interaction.followUp({
         content: this.i18n.t(locale, 'commands.meCardPeriodLockedNotice', { days: appliedDays }),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     } catch (error) {
       this.logger.warn(

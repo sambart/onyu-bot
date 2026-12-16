@@ -3,7 +3,13 @@ import { Command, Handler, InteractionEvent } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
 import { parseLocale } from '@onyu/shared';
-import { AttachmentBuilder, ChatInputCommandInteraction, GuildMember, type User } from 'discord.js';
+import {
+  AttachmentBuilder,
+  ChatInputCommandInteraction,
+  GuildMember,
+  MessageFlags,
+  type User,
+} from 'discord.js';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
@@ -63,7 +69,7 @@ export class RankCommand {
     if (!guildId) {
       await interaction.reply({
         content: this.i18n.t(locale, 'errors.guildOnly'),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -78,7 +84,7 @@ export class RankCommand {
       if (targetUser.bot) {
         await interaction.reply({
           content: this.i18n.t(locale, 'commands.rankBotTarget'),
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
         });
         return;
       }
@@ -87,7 +93,7 @@ export class RankCommand {
       if (!interaction.options.getMember('user')) {
         await interaction.reply({
           content: this.i18n.t(locale, 'commands.rankNonMember'),
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
         });
         return;
       }

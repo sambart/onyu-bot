@@ -16,6 +16,7 @@ import type {
   MeProfileResponse,
 } from '@onyu/bot-api-client';
 import type { ChatInputCommandInteraction, GuildMember, User } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -115,7 +116,7 @@ describe('RankCommand', () => {
 
     expect(interaction.reply).toHaveBeenCalledWith({
       content: '서버에서만 사용 가능한 명령어입니다.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(apiClient.getLevelRankCard).not.toHaveBeenCalled();
     expect(apiClient.getMeProfile).not.toHaveBeenCalled();
@@ -192,7 +193,7 @@ describe('RankCommand', () => {
 
     expect(interaction.reply).toHaveBeenCalledWith({
       content: '봇 계정은 조회할 수 없습니다.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(apiClient.getLevelRankCard).not.toHaveBeenCalled();
     expect(apiClient.getMeProfile).not.toHaveBeenCalled();
@@ -210,7 +211,7 @@ describe('RankCommand', () => {
 
     expect(interaction.reply).toHaveBeenCalledWith({
       content: '이 서버의 멤버만 조회할 수 있습니다.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(apiClient.getLevelRankCard).not.toHaveBeenCalled();
     expect(apiClient.getMeProfile).not.toHaveBeenCalled();

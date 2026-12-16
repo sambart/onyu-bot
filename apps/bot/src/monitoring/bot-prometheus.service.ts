@@ -3,7 +3,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { BotHealthSnapshotDto } from '@onyu/bot-api-client';
 import type { ProcessResourceMetrics } from '@onyu/shared';
-import { MS_PER_SECOND as UPTIME_MS_PER_SECOND } from '@onyu/shared';
+import { getErrorMessage, MS_PER_SECOND as UPTIME_MS_PER_SECOND } from '@onyu/shared';
 import { Client } from 'discord.js';
 import { collectDefaultMetrics, Gauge, Registry } from 'prom-client';
 
@@ -87,7 +87,7 @@ export class BotPrometheusService implements OnModuleInit {
         this.voiceUsersTotal.labels(guild.id).set(voiceUserCount);
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = getErrorMessage(err);
       this.logger.error(`Failed to refresh metrics: ${message}`);
     }
   }

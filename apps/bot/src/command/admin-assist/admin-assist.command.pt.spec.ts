@@ -9,6 +9,7 @@
 import type { AdminAssistRecommendationResult, BotApiClientService } from '@onyu/bot-api-client';
 import type { AdminAssistRecommendResponse } from '@onyu/shared';
 import type { ChatInputCommandInteraction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -145,11 +146,11 @@ describe('AdminAssistCommand — pt-BR interaction (정적 문구 pt 조회 · �
 
     expect((dm.reply as Mock).mock.calls[0][0]).toEqual({
       content: i18n.t('pt', 'errors.guildOnly'),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect((noPermission.reply as Mock).mock.calls[0][0]).toEqual({
       content: i18n.t('pt', 'errors.manageGuildOnly'),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(i18n.t('pt', 'errors.guildOnly')).not.toBe(i18n.t('en', 'errors.guildOnly'));
     expect(apiClient.getAdminAssistRecommendation).not.toHaveBeenCalled();

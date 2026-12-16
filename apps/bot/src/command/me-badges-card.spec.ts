@@ -1,6 +1,7 @@
 import type { Logger } from '@nestjs/common';
 import type { BotApiClientService } from '@onyu/bot-api-client';
 import type { ChatInputCommandInteraction, GuildMember } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../common/application/bot-i18n.service';
@@ -144,7 +145,7 @@ describe('me-badges-card', () => {
     expect(interaction.deleteReply).toHaveBeenCalledTimes(1);
     expect(interaction.followUp).toHaveBeenCalledWith({
       content: i18n.t('ko', 'commands.meBadgesError'),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(interaction.editReply).not.toHaveBeenCalled();
   });
@@ -157,7 +158,10 @@ describe('me-badges-card', () => {
 
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(interaction.followUp).toHaveBeenCalledWith(
-      expect.objectContaining({ ephemeral: true, content: i18n.t('ko', 'commands.meBadgesError') }),
+      expect.objectContaining({
+        flags: MessageFlags.Ephemeral,
+        content: i18n.t('ko', 'commands.meBadgesError'),
+      }),
     );
   });
 

@@ -5,6 +5,7 @@
  */
 import type { BotApiClientService, LevelLeaderboardCardResponse } from '@onyu/bot-api-client';
 import type { ButtonInteraction, Interaction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -145,7 +146,7 @@ describe('BotLevelInteractionHandler', () => {
     expect(interaction.deferUpdate).not.toHaveBeenCalled();
     // defer 이전에 거부되므로(미ack 상태) reply() 경로를 탄다
     expect(interaction.reply).toHaveBeenCalledWith({
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
       content: '서버 랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
     });
   });
@@ -189,7 +190,7 @@ describe('BotLevelInteractionHandler', () => {
 
     expect(interaction.message.edit).not.toHaveBeenCalled();
     expect(interaction.followUp).toHaveBeenCalledWith({
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
       content: '이 서버는 리더보드를 관리자만 볼 수 있도록 설정했습니다.',
     });
   });
@@ -262,7 +263,7 @@ describe('BotLevelInteractionHandler', () => {
 
     expect(interaction.message.edit).not.toHaveBeenCalled();
     expect(interaction.followUp).toHaveBeenCalledWith({
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
       content: '이 서버는 레벨 시스템이 꺼져 있습니다.',
     });
   });
@@ -277,7 +278,7 @@ describe('BotLevelInteractionHandler', () => {
 
     expect(interaction.message.edit).not.toHaveBeenCalled();
     expect(interaction.followUp).toHaveBeenCalledWith({
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
       content: '해당 페이지에는 결과가 없습니다.',
     });
   });
@@ -292,7 +293,7 @@ describe('BotLevelInteractionHandler', () => {
 
     expect(interaction.message.edit).not.toHaveBeenCalled();
     expect(interaction.followUp).toHaveBeenCalledWith({
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
       content: '서버 랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
     });
     expect(interaction.reply).not.toHaveBeenCalled();
@@ -308,7 +309,7 @@ describe('BotLevelInteractionHandler', () => {
 
     expect(interaction.message.edit).not.toHaveBeenCalled();
     expect(interaction.followUp).toHaveBeenCalledWith({
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
       content: "Couldn't load the server leaderboard. Please try again later.",
     });
   });
@@ -324,7 +325,7 @@ describe('BotLevelInteractionHandler', () => {
     expect(interaction.message.edit).not.toHaveBeenCalled();
     // deferUpdate()가 먼저 성공했으므로(deferred=true) followUp 경로를 탄다.
     expect(interaction.followUp).toHaveBeenCalledWith({
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
       content: '서버 랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
     });
   });
@@ -337,7 +338,7 @@ describe('BotLevelInteractionHandler', () => {
 
     expect(interaction.message.edit).not.toHaveBeenCalled();
     expect(interaction.reply).toHaveBeenCalledWith({
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
       content: '서버 랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
     });
     expect(interaction.followUp).not.toHaveBeenCalled();

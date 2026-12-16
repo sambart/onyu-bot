@@ -1,7 +1,7 @@
 import { On } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
-import { isObfuscatedChannel } from '@onyu/shared';
+import { getErrorMessage, isObfuscatedChannel } from '@onyu/shared';
 import type { Channel } from 'discord.js';
 
 /** 은닉 채널의 로그 표기. 실명 대신 이 값과 `channel.id` 를 남겨 관측성을 유지한다. */
@@ -73,9 +73,7 @@ export class BotChannelStateHandler {
       .reportChannelDeleted({ guildId, channelId: channel.id })
       .catch((error: unknown) => {
         this.logger.warn(
-          `[BOT] channelDelete 보고 실패: channelId=${channel.id} — ${
-            error instanceof Error ? error.message : String(error)
-          }`,
+          `[BOT] channelDelete 보고 실패: channelId=${channel.id} — ${getErrorMessage(error)}`,
         );
       });
   }

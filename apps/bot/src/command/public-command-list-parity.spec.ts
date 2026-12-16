@@ -34,6 +34,7 @@ import { RankCommandDto } from './level/rank.dto';
 import { MeCommand } from './me.command';
 import { MeCommandDto } from './me.dto';
 import { ProfileCommand } from './profile.command';
+import { RecapCommand } from './recap.command';
 import { StickyMessageDeleteCommand } from './sticky-message/sticky-message-delete.command';
 import { StickyMessageDeleteDto } from './sticky-message/sticky-message-delete.dto';
 import { StickyMessageListCommand } from './sticky-message/sticky-message-list.command';
@@ -156,6 +157,8 @@ const COMMAND_SPECS: CommandSpec[] = [
     properties: ['query'],
     source: 'admin-assist/admin-assist.command.ts',
   },
+  // ONYU-458 — 옵션 없는 결산 전용 진입(창 기간 한정 등록)
+  { command: RecapCommand, properties: [], source: 'recap.command.ts' },
 ];
 
 const metadataProvider = new ReflectMetadataProvider();

@@ -97,6 +97,26 @@ export const typeCheckedRules = {
   '@typescript-eslint/prefer-nullish-coalescing': 'error',
 };
 
+/**
+ * 테스트 파일 완화 블록 — 각 앱 config 배열의 마지막에 둔다 (앱이 같은 규칙을 뒤에서 다시 켜면 덮이기 때문).
+ * 긴 describe 콜백 · 픽스처 숫자 · 단언 뒤 `!` 는 테스트에서 정상이고, 전체 경고의 95% 를 차지해 패키지별
+ * `--max-warnings` 기준선이 제품 코드 증가가 아니라 테스트 추가에 걸리게 만든다 (ONYU-433 실측).
+ */
+export const testWarningRelaxBlock = {
+  files: [
+    '**/*.spec.{ts,tsx}',
+    '**/*.test.{ts,tsx}',
+    '**/*-spec.ts',
+    '**/__tests__/**',
+    '**/__fixtures__/**',
+  ],
+  rules: {
+    'max-lines-per-function': 'off',
+    'no-magic-numbers': 'off',
+    '@typescript-eslint/no-non-null-assertion': 'off',
+  },
+};
+
 /** Standard ignore patterns shared across workspaces. */
 export const baseIgnores = ['dist/**', 'node_modules/**', 'coverage/**', '*.js', '*.d.ts'];
 

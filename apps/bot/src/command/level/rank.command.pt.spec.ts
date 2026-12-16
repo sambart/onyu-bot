@@ -5,6 +5,7 @@
  */
 import type { BotApiClientService } from '@onyu/bot-api-client';
 import type { ChatInputCommandInteraction, GuildMember, User } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -82,10 +83,10 @@ describe('RankCommand — pt-BR interaction', () => {
 
     const call = (interaction.reply as Mock).mock.calls[0][0] as {
       content: string;
-      ephemeral: boolean;
+      flags: MessageFlags;
     };
     expectPtOnly(call.content, 'errors.guildOnly');
-    expect(call.ephemeral).toBe(true);
+    expect(call.flags).toBe(MessageFlags.Ephemeral);
   });
 
   it('대상이 봇이면 commands.rankBotTarget 을 pt 로 안내하고 API 를 호출하지 않는다', async () => {

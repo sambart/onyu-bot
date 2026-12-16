@@ -3,7 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { LevelLeaderboardCardResponse } from '@onyu/bot-api-client';
 import { BotApiClientService } from '@onyu/bot-api-client';
 import { DEFAULT_LOCALE, parseLocale } from '@onyu/shared';
-import { type ButtonInteraction, type Interaction } from 'discord.js';
+import { type ButtonInteraction, type Interaction, MessageFlags } from 'discord.js';
 
 import { isGuildAdmin } from '../../command/level/guild-admin';
 import {
@@ -12,6 +12,7 @@ import {
 } from '../../command/level/leaderboard-buttons';
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
+import { respondWithErrorNotice } from '../../common/util/interaction-response.util';
 import { resolveTrustedGuildId } from '../../common/util/trusted-guild-id.util';
 
 /** `/랭킹` 버튼 경로 전용 페이지 크기 — 커맨드(leaderboard.command.ts)와 동일 값을 유지한다 */
@@ -174,7 +175,7 @@ export class BotLevelInteractionHandler {
     interaction: ButtonInteraction,
     content: string,
   ): Promise<void> {
-    await interaction.followUp({ ephemeral: true, content });
+    await interaction.followUp({ flags: MessageFlags.Ephemeral, content });
   }
 
   /**
@@ -187,18 +188,15 @@ export class BotLevelInteractionHandler {
     interaction: ButtonInteraction,
     locale: string,
   ): Promise<void> {
-    try {
-      const content = this.i18n.t(locale, 'commands.leaderboardError');
-      if (interaction.replied || interaction.deferred) {
-        await interaction.followUp({ ephemeral: true, content });
-      } else {
-        await interaction.reply({ ephemeral: true, content });
-      }
-    } catch (notifyError) {
-      this.logger.error(
-        '[LEVEL] Failed to send ephemeral error notice',
-        notifyError instanceof Error ? notifyError.stack : notifyError,
-      );
-    }
+    await respondWithErrorNotice(
+      interaction,
+      this.i18n.t(locale, 'commands.leaderboardError'),
+      this.logger,
+      {
+        afterAck: 'followUp',
+        failureLog: 'error',
+        failureMessage: '[LEVEL] Failed to send ephemeral error notice',
+      },
+    );
   }
 }

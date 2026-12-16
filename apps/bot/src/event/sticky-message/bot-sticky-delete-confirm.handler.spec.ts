@@ -3,6 +3,7 @@
  */
 import type { BotApiClientService } from '@onyu/bot-api-client';
 import type { ButtonInteraction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -81,7 +82,9 @@ describe('BotStickyDeleteConfirmHandler', () => {
 
     expect(apiClient.deleteStickyMessageByChannel).not.toHaveBeenCalled();
     expect(interaction.deferUpdate).not.toHaveBeenCalled();
-    expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ ephemeral: true }));
+    expect(interaction.reply).toHaveBeenCalledWith(
+      expect.objectContaining({ flags: MessageFlags.Ephemeral }),
+    );
   });
 
   it('#62: ManageGuild 권한이 없으면(사이 회수) 거부하고 삭제를 실행하지 않는다', async () => {
@@ -92,7 +95,9 @@ describe('BotStickyDeleteConfirmHandler', () => {
     await handler.handle(interaction);
 
     expect(apiClient.deleteStickyMessageByChannel).not.toHaveBeenCalled();
-    expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ ephemeral: true }));
+    expect(interaction.reply).toHaveBeenCalledWith(
+      expect.objectContaining({ flags: MessageFlags.Ephemeral }),
+    );
   });
 
   it('#60: 취소 버튼은 삭제를 호출하지 않고 취소 안내로 update 하며 버튼을 제거한다', async () => {
@@ -143,7 +148,9 @@ describe('BotStickyDeleteConfirmHandler', () => {
     await handler.handle(interaction);
 
     expect(apiClient.deleteStickyMessageByChannel).not.toHaveBeenCalled();
-    expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ ephemeral: true }));
+    expect(interaction.reply).toHaveBeenCalledWith(
+      expect.objectContaining({ flags: MessageFlags.Ephemeral }),
+    );
   });
 
   it('삭제 중 예외가 발생하면 에러 문구로 editReply 한다', async () => {
@@ -170,6 +177,8 @@ describe('BotStickyDeleteConfirmHandler', () => {
     await handler.handle(interaction);
 
     expect(interaction.editReply).not.toHaveBeenCalled();
-    expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ ephemeral: true }));
+    expect(interaction.reply).toHaveBeenCalledWith(
+      expect.objectContaining({ flags: MessageFlags.Ephemeral }),
+    );
   });
 });

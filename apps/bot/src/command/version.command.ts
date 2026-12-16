@@ -1,7 +1,7 @@
 import { Command, EventParams, Handler } from '@discord-nestjs/core';
 import { Injectable } from '@nestjs/common';
 import { BRAND_INT } from '@onyu/shared';
-import { ClientEvents, EmbedBuilder } from 'discord.js';
+import { ClientEvents, EmbedBuilder, MessageFlags } from 'discord.js';
 
 /** 미주입(로컬 개발·테스트) 시 표시값 — 표시 전용이라 api 의 `null` 규약과 달리 문자열로 둔다. */
 const UNKNOWN_VERSION_LABEL = 'dev';
@@ -40,6 +40,6 @@ export class VersionCommand {
       .setColor(BRAND_INT)
       .setTimestamp();
 
-    await interaction.reply({ embeds: [embed], ephemeral: true });
+    await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   }
 }

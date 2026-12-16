@@ -17,6 +17,7 @@ export * from './newbie-defaults';
 export * from './newbie-template-defaults';
 export * from './report-actions';
 export * from './report-intake';
+export * from './server-report-cadence';
 export * from './settings-auto-action';
 export * from './status-prefix-defaults';
 export * from './sticky-pin-defaults';

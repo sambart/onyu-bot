@@ -8,6 +8,7 @@
 import { Logger } from '@nestjs/common';
 import type { BotApiClientService } from '@onyu/bot-api-client';
 import type { ButtonInteraction, Client, ModalSubmitInteraction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import type { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -170,7 +171,7 @@ describe('BotAutoChannelInteractionHandler', () => {
 
       await handler.handle(interaction);
 
-      expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+      expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
       expect(apiClient.autoChannelButtonClick).toHaveBeenCalledOnce();
     });
 
@@ -192,7 +193,10 @@ describe('BotAutoChannelInteractionHandler', () => {
       expect(apiClient.autoChannelButtonClick).not.toHaveBeenCalled();
       expect(interaction.deferReply).not.toHaveBeenCalled();
       expect(interaction.reply).toHaveBeenCalledWith(
-        expect.objectContaining({ ephemeral: true, content: 'voice.autoChannelNameInvalidMode' }),
+        expect.objectContaining({
+          flags: MessageFlags.Ephemeral,
+          content: 'voice.autoChannelNameInvalidMode',
+        }),
       );
     });
   });
@@ -227,7 +231,7 @@ describe('BotAutoChannelInteractionHandler', () => {
       expect(apiClient.autoChannelNameSubmit).not.toHaveBeenCalled();
       expect(interaction.reply).toHaveBeenCalledWith(
         expect.objectContaining({
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
           content: 'voice.autoChannelNameInputUnavailable',
         }),
       );
@@ -328,7 +332,7 @@ describe('BotAutoChannelInteractionHandler', () => {
 
       await handler.handle(interaction);
 
-      expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+      expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
       expect(apiClient.autoChannelNameSubmit).toHaveBeenCalledOnce();
     });
 

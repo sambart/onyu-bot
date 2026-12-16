@@ -7,6 +7,7 @@ import type {
   AdminAssistBuildStatus,
   ServerBuildApplyStatus,
   ServerBuildFailureCode,
+  ServerBuildFeatureBlockId,
   ServerBuildItemStatus,
   ServerBuildNoticeCode,
   ServerBuildOpRunReason,
@@ -81,7 +82,27 @@ export const SERVER_BUILD_WIRING_TARGETS = [
   'welcome_channel',
   'weekly_report_channel',
   'admin_log_channel',
+  'level_channel',
+  'level_reward_role',
+  'newbie_role',
+  'inactive_role',
+  'role_panel_channel',
 ] as const satisfies readonly ServerBuildWiringTarget[];
+
+/**
+ * 선택형 Onyu 기능 블록 id(ONYU-470) — DTO `@IsIn` · 청사진 메타 판독 · 웹 선택지의 단일 소스. 순서 = 화면 표시 순서.
+ * 역할 패널은 채널만 만든다(역할은 길드마다 달라 기본값이 없다).
+ */
+export const ADMIN_ASSIST_BUILD_FEATURE_BLOCK_IDS = [
+  'auto_channel',
+  'welcome',
+  'weekly_report',
+  'admin_log',
+  'level',
+  'newbie_role',
+  'inactive_role',
+  'role_panel',
+] as const satisfies readonly ServerBuildFeatureBlockId[];
 
 export const ADMIN_ASSIST_BUILD_OP_STATUSES = [
   'pending',

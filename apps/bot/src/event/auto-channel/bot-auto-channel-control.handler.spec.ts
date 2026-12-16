@@ -10,6 +10,7 @@ import { Logger } from '@nestjs/common';
 import type { BotApiClientService } from '@onyu/bot-api-client';
 import { MESSAGE_CODE } from '@onyu/shared';
 import type { ButtonInteraction, Client, Interaction, ModalSubmitInteraction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import type { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -249,7 +250,7 @@ describe('BotAutoChannelControlHandler', () => {
       await handler.handle(interaction);
 
       expect(interaction.reply).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '[ko]errors.invalidRequest',
       });
       expect(interaction.deferReply).not.toHaveBeenCalled();
@@ -267,7 +268,7 @@ describe('BotAutoChannelControlHandler', () => {
       await handler.handle(interaction);
 
       expect(interaction.reply).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '[ko]errors.invalidRequest',
       });
       expect(interaction.deferReply).not.toHaveBeenCalled();
@@ -368,7 +369,7 @@ describe('BotAutoChannelControlHandler', () => {
 
       expect(interaction.showModal).not.toHaveBeenCalled();
       expect(interaction.reply).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '[en]voice.autoChannelControlUnavailable',
       });
     });
@@ -440,7 +441,7 @@ describe('BotAutoChannelControlHandler', () => {
 
       expect(interaction.showModal).not.toHaveBeenCalled();
       expect(interaction.reply).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '[ko]voice.autoChannelControlNotOwner',
       });
     });
@@ -456,7 +457,7 @@ describe('BotAutoChannelControlHandler', () => {
       await handler.handle(interaction);
 
       expect(interaction.reply).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '서버가 준 한국어 문구',
       });
     });
@@ -470,7 +471,7 @@ describe('BotAutoChannelControlHandler', () => {
       expect(interaction.showModal).not.toHaveBeenCalled();
       expect(interaction.reply).toHaveBeenCalledTimes(1);
       expect(interaction.reply).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '[ko]voice.autoChannelControlUnavailable',
       });
       expect(errorSpy).toHaveBeenCalledTimes(1);
@@ -483,7 +484,7 @@ describe('BotAutoChannelControlHandler', () => {
       await expect(handler.handle(interaction)).resolves.toBeUndefined();
 
       expect(interaction.reply).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '[ko]voice.autoChannelControlUnavailable',
       });
     });
@@ -509,7 +510,7 @@ describe('BotAutoChannelControlHandler', () => {
 
       await handler.handle(interaction);
 
-      expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+      expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
       expect(apiClient.autoChannelControlLock).toHaveBeenCalledTimes(1);
       expect(interaction.editReply).toHaveBeenCalledWith({
         content: '[ko]voice.autoChannelControlLocked',
@@ -701,7 +702,7 @@ describe('BotAutoChannelControlHandler', () => {
 
       await handler.handle(interaction);
 
-      expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+      expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
       expect(interaction.fields.getTextInputValue).toHaveBeenCalledWith('userLimit');
       expect(apiClient.autoChannelControlUserLimit).toHaveBeenCalledWith({
         guildId: GUILD_ID,

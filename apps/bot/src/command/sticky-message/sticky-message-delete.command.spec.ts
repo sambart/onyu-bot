@@ -12,6 +12,7 @@
  */
 import type { BotApiClientService } from '@onyu/bot-api-client';
 import type { ChatInputCommandInteraction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -85,7 +86,7 @@ describe('StickyMessageDeleteCommand', () => {
 
     expect(interaction.reply).toHaveBeenCalledWith({
       content: i18n.t('ko', 'errors.manageGuildOnly'),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(apiClient.getStickyMessageConfigs).not.toHaveBeenCalled();
     expect(interaction.deferReply).not.toHaveBeenCalled();
@@ -100,7 +101,7 @@ describe('StickyMessageDeleteCommand', () => {
 
     expect(interaction.reply).toHaveBeenCalledWith({
       content: i18n.t('ko', 'errors.guildOnly'),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(apiClient.getStickyMessageConfigs).not.toHaveBeenCalled();
     expect(interaction.deferReply).not.toHaveBeenCalled();
@@ -117,7 +118,7 @@ describe('StickyMessageDeleteCommand', () => {
 
     await command.onDelete(interaction, new StickyMessageDeleteDto());
 
-    expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+    expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
     const content = getEditReplyContent(interaction);
     expect(content).toBe(i18n.t('ko', 'commands.stickyDeleteEmpty', { channelId: CHANNEL_ID }));
     expect(content).toContain(CHANNEL_ID);
@@ -200,7 +201,7 @@ describe('StickyMessageDeleteCommand', () => {
     expect(interaction.editReply).not.toHaveBeenCalled();
     expect(interaction.reply).toHaveBeenCalledWith({
       content: i18n.t('ko', 'commands.stickyDeleteError'),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   });
 

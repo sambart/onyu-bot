@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { getErrorMessage } from '@onyu/shared';
 
 const TOPGG_STATS_TIMEOUT_MS = 5000;
 
@@ -61,7 +62,7 @@ export class TopggStatsPosterService {
 
       this.logger.debug(`[TOPGG] stats 전송 성공 servers=${servers}`);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = getErrorMessage(err);
       this.logger.warn(`[TOPGG] stats 전송 중 오류: ${message}`);
     }
   }

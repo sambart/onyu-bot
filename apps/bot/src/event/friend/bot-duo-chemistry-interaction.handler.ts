@@ -1,10 +1,17 @@
 import { On } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService, isDuoPeerHiddenError } from '@onyu/bot-api-client';
-import { AttachmentBuilder, type ButtonInteraction, type Interaction } from 'discord.js';
+import { getErrorMessage } from '@onyu/shared';
+import {
+  AttachmentBuilder,
+  type ButtonInteraction,
+  type Interaction,
+  MessageFlags,
+} from 'discord.js';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
+import { respondWithErrorNotice } from '../../common/util/interaction-response.util';
 
 /** i18n 네임스페이스 — commands (BotI18nService.BOT_NAMESPACES에 이미 포함) */
 const NS = 'commands';
@@ -64,9 +71,9 @@ export class BotDuoChemistryInteractionHandler {
       // EC-CP-49 — 만료된 상호작용(15분 초과)·봇 재시작 후 클릭. Discord가 클라이언트에
       // 자체 실패 표시를 하므로 대체 안내를 시도하되, 실패해도(재차 만료 등) 조용히 흡수한다.
       this.logger.warn(
-        `[DUO] publish interaction failed: customId=${interaction.customId} — ${
-          error instanceof Error ? error.message : String(error)
-        }`,
+        `[DUO] publish interaction failed: customId=${interaction.customId} — ${getErrorMessage(
+          error,
+        )}`,
       );
       await this.replyPublishFailureSafely(interaction, guildId, userId);
     }
@@ -86,7 +93,7 @@ export class BotDuoChemistryInteractionHandler {
     if (!sourceUrl) {
       await interaction.followUp({
         content: this.i18n.t(locale, `${NS}.bestFriendDuoPublishFailed`),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -110,14 +117,10 @@ export class BotDuoChemistryInteractionHandler {
       // 봇에 채널 전송 권한이 없는 경우 등(edge-cases §11.2 인접 방어) — 예외를 밖으로
       // 던지지 않고 ephemeral로 사유를 안내한다. editReply()가 이미 원본을 갱신했으므로
       // 후속 안내는 followUp()으로 보낸다.
-      this.logger.warn(
-        `[DUO] channel publish failed: ${
-          publishError instanceof Error ? publishError.message : String(publishError)
-        }`,
-      );
+      this.logger.warn(`[DUO] channel publish failed: ${getErrorMessage(publishError)}`);
       await interaction.followUp({
         content: this.i18n.t(locale, `${NS}.bestFriendDuoPublishFailed`),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -133,11 +136,7 @@ export class BotDuoChemistryInteractionHandler {
       // EC-CP-49 흡수 관례와 동일 — 실패해도 예외를 밖으로 던지지 않는다(바깥 catch로 흘러가면
       // 이미 성공한 게시에 대해 불필요한 실패 안내가 뜬다). 최악의 경우 버튼 없는 ephemeral 카드가
       // 남는 정도이며, 이는 이 변경 이전의 현행 동작과 같아 수용 가능하다.
-      this.logger.warn(
-        `[DUO] ephemeral deleteReply failed: ${
-          deleteError instanceof Error ? deleteError.message : String(deleteError)
-        }`,
-      );
+      this.logger.warn(`[DUO] ephemeral deleteReply failed: ${getErrorMessage(deleteError)}`);
     }
   }
 
@@ -160,17 +159,15 @@ export class BotDuoChemistryInteractionHandler {
         await interaction.editReply({ components: [] });
         await interaction.followUp({
           content: this.i18n.t(locale, `${NS}.bestFriendDuoPeerHidden`),
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
         });
         return false;
       }
-      this.logger.warn(
-        `[DUO] eligibility check failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn(`[DUO] eligibility check failed: ${getErrorMessage(error)}`);
     }
     await interaction.followUp({
       content: this.i18n.t(locale, `${NS}.bestFriendDuoPublishFailed`),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     return false;
   }
@@ -187,22 +184,16 @@ export class BotDuoChemistryInteractionHandler {
   ): Promise<void> {
     try {
       const locale = await this.localeResolver.resolve(userId, guildId, interaction.locale);
-
-      if (interaction.deferred || interaction.replied) {
-        await interaction.followUp({
-          content: this.i18n.t(locale, `${NS}.bestFriendDuoPublishFailed`),
-          ephemeral: true,
-        });
-        return;
-      }
-
-      if (!interaction.isRepliable()) return;
-      await interaction.reply({
-        content: this.i18n.t(locale, `${NS}.bestFriendDuoPublishFailed`),
-        ephemeral: true,
-      });
+      // deferUpdate 자체가 실패해 아무 응답도 못 한 인터랙션은 재응답할 수 없으면 조용히 끝낸다(EC-CP-49)
+      if (!interaction.deferred && !interaction.replied && !interaction.isRepliable()) return;
+      await respondWithErrorNotice(
+        interaction,
+        this.i18n.t(locale, `${NS}.bestFriendDuoPublishFailed`),
+        this.logger,
+        { afterAck: 'followUp', failureLog: 'silent' },
+      );
     } catch {
-      // Discord 응답 자체가 실패한 경우 무시
+      // 로케일 조회 실패는 무시 — 안내 전송 실패도 헬퍼가 조용히 삼킨다(failureLog silent, EC-CP-49)
     }
   }
 }

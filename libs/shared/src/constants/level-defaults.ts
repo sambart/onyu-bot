@@ -144,3 +144,11 @@ export const LEVEL_ANNOUNCE_TEMPLATE_VARIABLES = ['user', 'level', 'xp', 'role']
 
 /** 렌더된 1줄 최대 길이(코드포인트) — 초과 시 절단 + `…` */
 export const LEVEL_ANNOUNCE_LINE_MAX_LENGTH = 1024;
+
+/**
+ * 월간 TOP 자동 게시 창(F-LVL-41) — KST 매달 START_DAY일 HOUR시 ≤ now < END_DAY일 HOUR시.
+ * api 스케줄러(`level-monthly-digest.scheduler.ts`)와 웹 구독 카드 안내 문구(ONYU-477)가 같은 값을 쓴다.
+ */
+export const MONTHLY_DIGEST_WINDOW_START_DAY = 1;
+export const MONTHLY_DIGEST_WINDOW_END_DAY = 4;
+export const MONTHLY_DIGEST_WINDOW_HOUR = 9;

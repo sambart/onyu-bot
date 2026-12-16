@@ -17,7 +17,12 @@ import { Logger } from '@nestjs/common';
 import type { BotApiClientService, CompatCardResponse } from '@onyu/bot-api-client';
 import { MESSAGE_CODE } from '@onyu/shared';
 import { AxiosError, type AxiosResponse } from 'axios';
-import { AttachmentBuilder, type ChatInputCommandInteraction, type User } from 'discord.js';
+import {
+  AttachmentBuilder,
+  type ChatInputCommandInteraction,
+  MessageFlags,
+  type User,
+} from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -251,7 +256,7 @@ describe('CompatCommand', () => {
       expect(bundle.interaction.reply).toHaveBeenCalledTimes(1);
       expect(bundle.interaction.reply).toHaveBeenCalledWith({
         content: KO.guildOnly,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(apiClient.getCompatCard).not.toHaveBeenCalled();
       expect(bundle.interaction.deferReply).not.toHaveBeenCalled();
@@ -266,7 +271,7 @@ describe('CompatCommand', () => {
       expect(bundle.interaction.reply).toHaveBeenCalledTimes(1);
       expect(bundle.interaction.reply).toHaveBeenCalledWith({
         content: KO.botTarget,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(apiClient.getCompatCard).not.toHaveBeenCalled();
       expect(bundle.interaction.deferReply).not.toHaveBeenCalled();
@@ -284,7 +289,7 @@ describe('CompatCommand', () => {
       expect(bundle.interaction.reply).toHaveBeenCalledTimes(1);
       expect(bundle.interaction.reply).toHaveBeenCalledWith({
         content: KO.nonMember,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(apiClient.getCompatCard).not.toHaveBeenCalled();
       expect(bundle.interaction.deferReply).not.toHaveBeenCalled();
@@ -298,7 +303,7 @@ describe('CompatCommand', () => {
 
       expect(bundle.interaction.reply).toHaveBeenCalledWith({
         content: KO.botTarget,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     });
 
@@ -311,7 +316,7 @@ describe('CompatCommand', () => {
 
       expect(bundle.interaction.reply).toHaveBeenCalledWith({
         content: "You can't check ship scores with bots.",
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     });
 
@@ -408,7 +413,7 @@ describe('CompatCommand', () => {
 
       expect(bot.interaction.reply).toHaveBeenCalledWith({
         content: KO.botTarget,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     });
   });
@@ -439,7 +444,7 @@ describe('CompatCommand', () => {
       expect(second.interaction.reply).toHaveBeenCalledTimes(1);
       expect(second.interaction.reply).toHaveBeenCalledWith({
         content: userCooldownText(18),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(apiClient.getCompatCard).not.toHaveBeenCalled();
       expect(second.interaction.deferReply).not.toHaveBeenCalled();
@@ -457,7 +462,7 @@ describe('CompatCommand', () => {
 
       expect(second.interaction.reply).toHaveBeenCalledWith({
         content: userCooldownText(30),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     });
 
@@ -472,7 +477,7 @@ describe('CompatCommand', () => {
 
       expect(second.interaction.reply).toHaveBeenCalledWith({
         content: userCooldownText(1),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     });
 
@@ -485,7 +490,7 @@ describe('CompatCommand', () => {
 
       expect(second.interaction.reply).toHaveBeenCalledWith({
         content: userCooldownText(20),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(apiClient.getCompatCard).not.toHaveBeenCalled();
     });
@@ -541,7 +546,7 @@ describe('CompatCommand', () => {
       expect(second.interaction.reply).toHaveBeenCalledTimes(1);
       expect(second.interaction.reply).toHaveBeenCalledWith({
         content: userCooldownText(27),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(apiClient.getCompatCard).not.toHaveBeenCalled();
     });
@@ -556,7 +561,7 @@ describe('CompatCommand', () => {
 
       expect(bot.interaction.reply).toHaveBeenCalledWith({
         content: KO.botTarget,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     });
 
@@ -632,7 +637,7 @@ describe('CompatCommand', () => {
       expect(first.order).toEqual(POSTED_ORDER);
       expect(second.interaction.reply).toHaveBeenCalledWith({
         content: userCooldownText(30),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(second.interaction.deferReply).not.toHaveBeenCalled();
       expect(apiClient.getCompatCard).toHaveBeenCalledTimes(1);
@@ -1011,7 +1016,7 @@ describe('CompatCommand', () => {
         expect(bundle.order).toEqual(privateNoticeOrder(KO.error));
         expect(bundle.interaction.followUp).toHaveBeenCalledWith({
           content: KO.error,
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
         });
         expect(bundle.order).not.toContain('followUp:이 멤버와의 궁합 카드는 표시할 수 없어요.');
         expect(bundle.interaction.editReply).not.toHaveBeenCalled();
@@ -1041,7 +1046,7 @@ describe('CompatCommand', () => {
       expect(bundle.order).toEqual(privateNoticeOrder(KO.error));
       expect(bundle.interaction.followUp).toHaveBeenCalledWith({
         content: KO.error,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(bundle.interaction.editReply).not.toHaveBeenCalled();
       expect(getCompatUserCooldownRemainingMs(USER_COOLDOWN_KEY)).toBe(0);
@@ -1096,7 +1101,7 @@ describe('CompatCommand', () => {
       expect(apiClient.getCompatCard).not.toHaveBeenCalled();
       expect(bundle.interaction.reply).toHaveBeenCalledWith({
         content: KO.error,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(bundle.interaction.followUp).not.toHaveBeenCalled();
       expect(getCompatUserCooldownRemainingMs(USER_COOLDOWN_KEY)).toBe(0);
@@ -1126,7 +1131,7 @@ describe('CompatCommand', () => {
 
       expect(bundle.interaction.followUp).toHaveBeenCalledWith({
         content: KO.error,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(warnSpy).toHaveBeenCalledTimes(1);
     });

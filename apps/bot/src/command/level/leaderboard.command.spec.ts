@@ -4,6 +4,7 @@
  */
 import type { BotApiClientService, LevelLeaderboardCardResponse } from '@onyu/bot-api-client';
 import type { ChatInputCommandInteraction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -80,7 +81,7 @@ describe('LeaderboardCommand', () => {
 
     expect(interaction.reply).toHaveBeenCalledWith({
       content: '서버에서만 사용 가능한 명령어입니다.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(apiClient.getLevelLeaderboardCard).not.toHaveBeenCalled();
   });
@@ -252,7 +253,7 @@ describe('LeaderboardCommand', () => {
     expect(interaction.editReply).not.toHaveBeenCalled();
     expect(interaction.reply).toHaveBeenCalledWith({
       content: '서버 랭킹을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   });
 });

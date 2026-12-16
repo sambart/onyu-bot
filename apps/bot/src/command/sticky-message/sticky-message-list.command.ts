@@ -1,7 +1,13 @@
 import { Command, Handler, InteractionEvent } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
-import { Colors, CommandInteraction, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import {
+  Colors,
+  CommandInteraction,
+  EmbedBuilder,
+  MessageFlags,
+  PermissionFlagsBits,
+} from 'discord.js';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
@@ -41,7 +47,7 @@ export class StickyMessageListCommand {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
       await interaction.reply({
         content: this.i18n.t(locale, 'errors.manageGuildOnly'),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -50,14 +56,14 @@ export class StickyMessageListCommand {
     if (!guildId) {
       await interaction.reply({
         content: this.i18n.t(locale, 'errors.guildOnly'),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
 
     try {
       // 첫 응답도 try 안에 둔다 — 밖이면 실패 시 "응답 없음"(감사 A12)
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       const result = await this.apiClient.getStickyMessageConfigs(guildId);
       const configs = result.data ?? [];

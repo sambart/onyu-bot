@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
+import { getErrorMessage } from '@onyu/shared';
 
 /** 길드별 활성 채널 집합 캐시 TTL(ms) — 새로 켠 고정이 봇에 반영되기까지의 최대 지연(F-STICKY-004) */
 export const STICKY_ACTIVE_CHANNELS_TTL_MS = 60_000;
@@ -69,7 +70,7 @@ export class StickyActiveChannelCache {
         expiresAt: Date.now() + STICKY_ACTIVE_CHANNELS_FAILURE_BACKOFF_MS,
       });
       // Nest Logger 는 마지막 string 인자를 context 로 취급하므로 단일 문자열로 합친다
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = getErrorMessage(error);
       this.logger.warn(
         `[BOT] sticky active-channels 조회 실패 — fail-open: guild=${guildId} (${reason})`,
       );

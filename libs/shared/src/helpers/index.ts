@@ -17,6 +17,7 @@ export * from './level-month-key';
 export * from './level-no-xp-share';
 export * from './level-xp-multiplier';
 export * from './locale-table';
+export * from './neutralize-mention-markup';
 export * from './newbie-welcome-template';
 export * from './number';
 export * from './truncate';

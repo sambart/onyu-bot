@@ -11,6 +11,7 @@ import {
   ButtonStyle,
   ChatInputCommandInteraction,
   GuildMember,
+  MessageFlags,
   type User,
 } from 'discord.js';
 
@@ -72,7 +73,7 @@ export class BestFriendCommand {
     if (!guildId) {
       await interaction.reply({
         content: this.i18n.t(locale, 'errors.guildOnly'),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -89,7 +90,7 @@ export class BestFriendCommand {
     if (peerUser.bot) {
       await interaction.reply({
         content: this.i18n.t(locale, 'commands.bestFriendDuoBotTarget'),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -98,7 +99,7 @@ export class BestFriendCommand {
     if (!interaction.options.getMember('peer')) {
       await interaction.reply({
         content: this.i18n.t(locale, 'commands.bestFriendDuoNonMember'),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       return;
     }
@@ -232,7 +233,7 @@ export class BestFriendCommand {
     try {
       // ephemeral 고정 + [🔗 채널에 공개하기] 버튼으로 본인 선택 공개(D-3·D-5).
       // 첫 응답도 try 안에 둔다 — 밖이면 실패 시 "응답 없음"(감사 A12)
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       // GuildMember 캐스팅 — discord-nestjs CommandInteraction.member는 APIInteractionGuildMember | GuildMember 유니온
       const displayName =

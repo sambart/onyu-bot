@@ -4,7 +4,8 @@
  */
 import type { BotApiClientService, MeProfileResponse } from '@onyu/bot-api-client';
 import type { ChatInputCommandInteraction, GuildMember } from 'discord.js';
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { MessageFlags } from 'discord.js';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../common/application/locale-resolver.service';
@@ -49,6 +50,9 @@ describe('MeCommand — pt-BR interaction', () => {
   let getUserLocale: Mock;
 
   beforeEach(() => {
+    // 결산 노출 창 밖으로 시계를 고정한다 — 창 안이면 기본 카드에 /결산 안내 줄이 붙는다(ONYU-458)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
     apiClient = { getMeProfile: vi.fn().mockResolvedValue(profileResponse()) };
     getUserLocale = vi.fn().mockResolvedValue({ locale: null });
     i18n = new BotI18nService();
@@ -58,6 +62,10 @@ describe('MeCommand — pt-BR interaction', () => {
       i18n,
       new LocaleResolverService({ getUserLocale } as unknown as BotApiClientService),
     );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('저장 로케일이 없으면 interaction pt-BR 이 pt 로 해석돼 getMeProfile 에 locale pt 가 전달된다', async () => {
@@ -114,7 +122,10 @@ describe('MeCommand — pt-BR interaction', () => {
 
     const expected = i18n.t('pt', 'commands.meCardPeriodLockedNotice', { days: 30 });
     expect(interaction.followUp).toHaveBeenCalledTimes(1);
-    expect(interaction.followUp).toHaveBeenCalledWith({ content: expected, ephemeral: true });
+    expect(interaction.followUp).toHaveBeenCalledWith({
+      content: expected,
+      flags: MessageFlags.Ephemeral,
+    });
     expect(expected).toContain('30');
     expect(expected).not.toMatch(/\{\w+\}/);
     expect(expected).not.toBe(i18n.t('en', 'commands.meCardPeriodLockedNotice', { days: 30 }));

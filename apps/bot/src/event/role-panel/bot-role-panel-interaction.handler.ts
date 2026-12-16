@@ -1,11 +1,12 @@
 import { On } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
-import { DEFAULT_LOCALE } from '@onyu/shared';
-import { GuildMember, Interaction } from 'discord.js';
+import { DEFAULT_LOCALE, getErrorMessage, getErrorStack } from '@onyu/shared';
+import { GuildMember, Interaction, MessageFlags } from 'discord.js';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
+import { respondWithErrorNotice } from '../../common/util/interaction-response.util';
 import {
   RolePanelInteractionService,
   RolePanelInteractionStatus,
@@ -59,7 +60,7 @@ export class BotRolePanelInteractionHandler {
 
     try {
       // 3초 ack 확보 — 이후 모든 응답은 editReply 사용
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       // locale 한 번 resolve 후 재사용
       resolvedLocale = await this.localeResolver.resolve(userId, guildId, interaction.locale);
@@ -106,7 +107,7 @@ export class BotRolePanelInteractionHandler {
             event: '[ROLE_PANEL] setUserLocale failed',
             userId,
             locale: result.localeTag,
-            message: error instanceof Error ? error.message : String(error),
+            message: getErrorMessage(error),
           });
         }
       }
@@ -117,20 +118,16 @@ export class BotRolePanelInteractionHandler {
       this.logger.error({
         event: '[ROLE_PANEL] Interaction failed',
         customId,
-        message: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
+        message: getErrorMessage(error),
+        stack: getErrorStack(error),
       });
 
-      try {
-        const content = this.i18n.t(resolvedLocale, `${NS}.genericError`);
-        if (interaction.replied || interaction.deferred) {
-          await interaction.followUp({ ephemeral: true, content });
-        } else {
-          await interaction.reply({ ephemeral: true, content });
-        }
-      } catch {
-        // Discord 응답 자체가 실패한 경우 무시
-      }
+      await respondWithErrorNotice(
+        interaction,
+        this.i18n.t(resolvedLocale, `${NS}.genericError`),
+        this.logger,
+        { afterAck: 'followUp', failureLog: 'silent' },
+      );
     }
   }
 

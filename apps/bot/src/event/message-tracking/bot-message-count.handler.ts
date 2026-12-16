@@ -31,11 +31,16 @@ export class BotMessageCountHandler {
     if (message.webhookId) return;
 
     const channel = message.channel;
+    const isThread = channel.isThread();
+    // ONYU-481 — 스레드는 부모 채널 ID 를 함께 보내 부모의 XP 규칙(No-XP · 배율)을 따르게 한다.
+    // 이벤트 객체가 가진 값이라 REST 추가 호출이 없다. 부모가 없으면(드묾) 필드를 생략한다.
+    const parentChannelId = isThread ? channel.parentId : null;
     const payload = {
       guildId,
       channelId: message.channelId, // 스레드는 스레드 자체 ID (부모와 별도 집계, F-MSG-002)
       channelName: 'name' in channel ? (channel.name ?? '') : '',
-      isThread: channel.isThread(),
+      isThread,
+      ...(parentChannelId ? { parentChannelId } : {}),
       userId: message.author.id,
       // 서버 표시명 우선(R3, F-MSG-001) — 길드 멤버 캐시 미스 시 글로벌 표시명 폴백.
       // Discord API 추가 호출 없음: member/author 모두 이벤트 페이로드에 포함된 객체다.

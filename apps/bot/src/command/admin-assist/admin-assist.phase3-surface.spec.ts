@@ -10,6 +10,7 @@ import type { AdminAssistRecommendationResult, BotApiClientService } from '@onyu
 import type { AdminAssistRecommendResponse } from '@onyu/shared';
 import { ADMIN_ASSIST_EXECUTABLE_ACTION_IDS } from '@onyu/shared';
 import type { ChatInputCommandInteraction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -243,7 +244,7 @@ describe('/관리도우미 Phase 3 봇 표면 (read-only 유지)', () => {
       await command.onAdminAssist(interaction, new AdminAssistCommandDto());
 
       expect(interaction.deferReply).toHaveBeenCalledWith(
-        expect.objectContaining({ ephemeral: true }),
+        expect.objectContaining({ flags: MessageFlags.Ephemeral }),
       );
       const payload = (interaction.editReply as Mock).mock.calls[0][0] as Record<string, unknown>;
       expect(payload).not.toHaveProperty('components');

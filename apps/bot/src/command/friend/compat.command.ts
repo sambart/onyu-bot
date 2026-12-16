@@ -2,8 +2,14 @@ import { SlashCommandPipe } from '@discord-nestjs/common';
 import { Command, Handler, InteractionEvent } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
-import { MS_PER_SECOND, parseLocale } from '@onyu/shared';
-import { AttachmentBuilder, ChatInputCommandInteraction, GuildMember, type User } from 'discord.js';
+import { getErrorMessage, MS_PER_SECOND, parseLocale } from '@onyu/shared';
+import {
+  AttachmentBuilder,
+  ChatInputCommandInteraction,
+  GuildMember,
+  MessageFlags,
+  type User,
+} from 'discord.js';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
@@ -117,7 +123,7 @@ export class CompatCommand {
     interaction: ChatInputCommandInteraction,
     content: string,
   ): Promise<void> {
-    await interaction.reply({ content, ephemeral: true });
+    await interaction.reply({ content, flags: MessageFlags.Ephemeral });
   }
 
   private async runCompat(
@@ -207,16 +213,12 @@ export class CompatCommand {
     try {
       await interaction.deleteReply();
     } catch (deleteError) {
-      this.logger.warn(
-        `Compat deleteReply failed: ${deleteError instanceof Error ? deleteError.message : String(deleteError)}`,
-      );
+      this.logger.warn(`Compat deleteReply failed: ${getErrorMessage(deleteError)}`);
     }
     try {
-      await interaction.followUp({ content, ephemeral: true });
+      await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
     } catch (followUpError) {
-      this.logger.warn(
-        `Compat private notice failed: ${followUpError instanceof Error ? followUpError.message : String(followUpError)}`,
-      );
+      this.logger.warn(`Compat private notice failed: ${getErrorMessage(followUpError)}`);
     }
   }
 

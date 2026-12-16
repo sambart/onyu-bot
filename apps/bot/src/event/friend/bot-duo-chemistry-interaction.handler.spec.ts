@@ -13,6 +13,7 @@ import { Logger } from '@nestjs/common';
 import { MESSAGE_CODE } from '@onyu/shared';
 import { AxiosError, type AxiosResponse } from 'axios';
 import type { ButtonInteraction, Interaction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -213,7 +214,7 @@ describe('BotDuoChemistryInteractionHandler', () => {
       expect(interaction.followUp).toHaveBeenCalledTimes(1);
       expect(interaction.followUp).toHaveBeenCalledWith({
         content: PEER_HIDDEN_KO,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(interaction.editReply).toHaveBeenCalledWith({ components: [] });
       expect(interaction.deleteReply).not.toHaveBeenCalled();
@@ -228,7 +229,7 @@ describe('BotDuoChemistryInteractionHandler', () => {
       expect(interaction.followUp).toHaveBeenCalledTimes(1);
       expect(interaction.followUp).toHaveBeenCalledWith({
         content: PUBLISH_FAILED_KO,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
       expect(interaction.deleteReply).not.toHaveBeenCalled();
     });
@@ -242,7 +243,7 @@ describe('BotDuoChemistryInteractionHandler', () => {
       expect(interaction.followUp).toHaveBeenCalledTimes(1);
       expect(interaction.followUp).toHaveBeenCalledWith({
         content: PUBLISH_FAILED_KO,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     });
   });
@@ -258,7 +259,7 @@ describe('BotDuoChemistryInteractionHandler', () => {
 
     expect(interaction.followUp).toHaveBeenCalledWith({
       content: PUBLISH_FAILED_KO,
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(interaction.editReply).not.toHaveBeenCalled();
     // 채널 공개 게시 자체를 시도하지 않았으므로 ephemeral 원본도 삭제하면 안 된다.
@@ -278,7 +279,10 @@ describe('BotDuoChemistryInteractionHandler', () => {
 
     expect(interaction.editReply).toHaveBeenCalledWith({ components: [] });
     expect(followUp).toHaveBeenCalledTimes(2);
-    expect(followUp).toHaveBeenNthCalledWith(2, { content: PUBLISH_FAILED_KO, ephemeral: true });
+    expect(followUp).toHaveBeenNthCalledWith(2, {
+      content: PUBLISH_FAILED_KO,
+      flags: MessageFlags.Ephemeral,
+    });
     // 공개 게시 자체가 실패했으므로 ephemeral 원본을 삭제하면 안 된다(첨부 fetch가 깨질 수 있음).
     expect(interaction.deleteReply).not.toHaveBeenCalled();
   });
@@ -307,7 +311,10 @@ describe('BotDuoChemistryInteractionHandler', () => {
 
     await handler.handle(interaction);
 
-    expect(interaction.reply).toHaveBeenCalledWith({ content: PUBLISH_FAILED_KO, ephemeral: true });
+    expect(interaction.reply).toHaveBeenCalledWith({
+      content: PUBLISH_FAILED_KO,
+      flags: MessageFlags.Ephemeral,
+    });
   });
 
   it('EC-CP-49 인접 방어: 이미 응답(replied)된 인터랙션이면 reply() 대신 followUp()으로 안내한다', async () => {
@@ -321,7 +328,7 @@ describe('BotDuoChemistryInteractionHandler', () => {
     expect(interaction.reply).not.toHaveBeenCalled();
     expect(interaction.followUp).toHaveBeenCalledWith({
       content: PUBLISH_FAILED_KO,
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   });
 
@@ -336,7 +343,7 @@ describe('BotDuoChemistryInteractionHandler', () => {
     expect(interaction.reply).not.toHaveBeenCalled();
     expect(interaction.followUp).toHaveBeenCalledWith({
       content: PUBLISH_FAILED_KO,
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   });
 });

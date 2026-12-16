@@ -32,6 +32,7 @@ export const ME_CARD_THEME_KEYS = [
   'mono',
   'slate',
   'sand',
+  'violetSnow',
 ] as const;
 
 /** 카드 테마 프리셋 키 — 닫힌 enum. `ME_CARD_THEME_KEYS`에서 파생. */
@@ -55,6 +56,7 @@ export const ME_CARD_THEME_SWATCH: Record<MeCardThemeKey, { from: string; to: st
   mono: { from: '#4A4A4A', to: '#8A8A8A' },
   slate: { from: '#4E5D72', to: '#93A3B5' },
   sand: { from: '#B98F5F', to: '#E3CBA3' },
+  violetSnow: { from: '#282259', to: '#7962A1' },
 };
 
 /** BE 쿼리 검증(닫힌 enum) · FE 방어 공용 타입 가드. */
@@ -77,6 +79,6 @@ export const ME_CARD_THEME_CATEGORIES: Readonly<
   Record<MeCardThemeCategory, readonly MeCardThemeKey[]>
 > = {
   basic: ['default'],
-  color: ['sunset', 'forest', 'ocean', 'lavender', 'rose', 'gold'],
+  color: ['sunset', 'forest', 'ocean', 'lavender', 'rose', 'gold', 'violetSnow'],
   monotone: ['mono', 'slate', 'sand'],
 };

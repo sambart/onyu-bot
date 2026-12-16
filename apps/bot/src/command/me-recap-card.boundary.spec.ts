@@ -5,6 +5,7 @@
 import type { Logger } from '@nestjs/common';
 import type { BotApiClientService } from '@onyu/bot-api-client';
 import type { ChatInputCommandInteraction, GuildMember } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../common/application/bot-i18n.service';
@@ -15,6 +16,7 @@ import {
   RECAP_NOW_OVERRIDE_ENV,
   resolveRecapFallbackNotice,
 } from './me-recap-card';
+import { resetRecapCooldown } from './me-recap-cooldown';
 
 function makeInteraction(): ChatInputCommandInteraction {
   return {
@@ -46,6 +48,8 @@ describe('me-recap-card 보강', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    // 실행자 쿨다운은 모듈 레벨 상태라 케이스 사이에 남는다(ONYU-458)
+    resetRecapCooldown();
     i18n = new BotI18nService();
     i18n.onModuleInit();
     apiClient = {
@@ -93,7 +97,7 @@ describe('me-recap-card 보강', () => {
         expect(interaction.deferReply).not.toHaveBeenCalled();
         expect(apiClient.getRecapCard).not.toHaveBeenCalled();
         expect(interaction.reply).toHaveBeenCalledWith(
-          expect.objectContaining({ ephemeral: true }),
+          expect.objectContaining({ flags: MessageFlags.Ephemeral }),
         );
       }
     });

@@ -1,7 +1,12 @@
 import { On } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
-import { type ButtonInteraction, type Interaction, PermissionFlagsBits } from 'discord.js';
+import {
+  type ButtonInteraction,
+  type Interaction,
+  MessageFlags,
+  PermissionFlagsBits,
+} from 'discord.js';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
@@ -55,7 +60,7 @@ export class BotStickyDeleteConfirmHandler {
     const parsed = this.parseCustomId(interaction.customId);
     if (!parsed) {
       await interaction.reply({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: this.i18n.t(locale, 'errors.invalidRequest'),
       });
       return;
@@ -63,7 +68,7 @@ export class BotStickyDeleteConfirmHandler {
 
     if (interaction.user.id !== parsed.userId) {
       await interaction.reply({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: this.i18n.t(locale, 'errors.invalidRequest'),
       });
       return;
@@ -71,7 +76,7 @@ export class BotStickyDeleteConfirmHandler {
 
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
       await interaction.reply({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: this.i18n.t(locale, 'errors.manageGuildOnly'),
       });
       return;

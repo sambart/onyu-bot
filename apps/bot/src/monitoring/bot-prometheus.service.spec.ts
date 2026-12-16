@@ -46,7 +46,6 @@ function makeGuild(
   } as unknown as Guild;
 }
 
-// eslint-disable-next-line max-lines-per-function -- describe 블록은 구조상 불가피하게 길어진다
 describe('BotPrometheusService', () => {
   let service: BotPrometheusService;
   let client: Mocked<Client>;

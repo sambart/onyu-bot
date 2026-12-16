@@ -19,6 +19,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   Client,
+  MessageFlags,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
@@ -27,6 +28,7 @@ import {
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
 import { resolveResultMessage } from '../../common/application/message-code-map';
+import { respondWithErrorNotice } from '../../common/util/interaction-response.util';
 
 const CUSTOM_ID_PREFIX = {
   BUTTON: 'auto_btn:',
@@ -170,7 +172,7 @@ export class BotAutoChannelInteractionHandler {
     locale: string,
   ): Promise<void> {
     try {
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       // Gateway 캐시에서 voice state 확보 (REST fetch에는 voice 정보 없음)
       const guild = this.discord.guilds.cache.get(guildId);
@@ -220,16 +222,12 @@ export class BotAutoChannelInteractionHandler {
         error instanceof Error ? error.stack : error,
       );
 
-      try {
-        const content = this.i18n.t(locale, 'errors.genericError');
-        if (interaction.replied || interaction.deferred) {
-          await interaction.followUp({ ephemeral: true, content });
-        } else {
-          await interaction.reply({ ephemeral: true, content });
-        }
-      } catch {
-        // 응답 실패 무시
-      }
+      await respondWithErrorNotice(
+        interaction,
+        this.i18n.t(locale, 'errors.genericError'),
+        this.logger,
+        { afterAck: 'followUp', failureLog: 'silent' },
+      );
     }
   }
 
@@ -383,7 +381,7 @@ export class BotAutoChannelInteractionHandler {
 
     try {
       locale = await this.localeResolver.resolve(userId, guildId, interaction.locale);
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       const guild = this.discord.guilds.cache.get(guildId);
       const voiceState = guild?.voiceStates.cache.get(userId);
@@ -447,7 +445,7 @@ export class BotAutoChannelInteractionHandler {
 
   private async safeReply(interaction: RepliableInteraction, content: string): Promise<void> {
     try {
-      await interaction.reply({ ephemeral: true, content });
+      await interaction.reply({ flags: MessageFlags.Ephemeral, content });
     } catch {
       // 응답 실패 무시
     }

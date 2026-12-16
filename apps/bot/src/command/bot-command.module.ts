@@ -10,6 +10,7 @@ import { LeaderboardCommand } from './level/leaderboard.command';
 import { RankCommand } from './level/rank.command';
 import { MeCommand } from './me.command';
 import { ProfileCommand } from './profile.command';
+import { RecapCommand } from './recap.command';
 import { StickyMessageDeleteCommand } from './sticky-message/sticky-message-delete.command';
 import { StickyMessageListCommand } from './sticky-message/sticky-message-list.command';
 import { VersionCommand } from './version.command';
@@ -38,6 +39,8 @@ import { VersionCommand } from './version.command';
     LeaderboardCommand,
     // M4/A2: /관리도우미 · /admin-assist(본 도메인 최초의 봇 read-only 진입점, 11/12)
     AdminAssistCommand,
+    // ONYU-458 · F-RECAP-031: /recap · /결산 — 결산 노출 창 기간 한정 등록(12/12, 창 종료 뒤 삭제 PR — command-policy §4 · §6)
+    RecapCommand,
   ],
 })
 export class BotCommandModule {}

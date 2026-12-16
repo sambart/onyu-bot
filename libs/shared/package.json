@@ -33,13 +33,21 @@
       "types": "./dist/helpers/*.d.ts",
       "default": "./dist/helpers/*.js"
     },
+    "./node/logging": {
+      "types": "./dist/node/logging/index.d.ts",
+      "default": "./dist/node/logging/index.js"
+    },
+    "./node/*": {
+      "types": "./dist/node/*.d.ts",
+      "default": "./dist/node/*.js"
+    },
     "./package.json": "./package.json"
   },
   "private": true,
   "scripts": {
     "build": "tsc",
     "clean": "rm -rf dist",
-    "lint": "eslint \"src/**/*.ts\" --pass-on-unpruned-suppressions",
+    "lint": "eslint \"src/**/*.ts\" --pass-on-unpruned-suppressions --max-warnings 1",
     "lint:prune-suppressions": "eslint \"src/**/*.ts\" --prune-suppressions",
     "lint:fix": "eslint \"src/**/*.ts\" --fix"
   },

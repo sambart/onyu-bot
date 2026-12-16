@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { BotApiClientService } from '@onyu/bot-api-client';
+import { getErrorMessage } from '@onyu/shared';
 
 import { BotPrometheusService } from '../monitoring/bot-prometheus.service';
 
@@ -24,7 +25,7 @@ export class BotHealthSnapshotScheduler {
     const snapshot = this.botPrometheusService.getSnapshot();
 
     this.apiClient.sendHealthSnapshot(snapshot).catch((err: unknown) => {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = getErrorMessage(err);
       this.logger.warn(`Failed to push health snapshot: ${message}`);
     });
   }

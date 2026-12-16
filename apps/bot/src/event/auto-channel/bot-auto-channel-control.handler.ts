@@ -21,6 +21,7 @@ import type { ButtonInteraction, Interaction, ModalSubmitInteraction } from 'dis
 import {
   ActionRowBuilder,
   Client,
+  MessageFlags,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
@@ -123,8 +124,7 @@ export class BotAutoChannelControlHandler {
     try {
       const check = await checkPromise;
 
-      // `in` 판별: strictNullChecks 꺼진 설정에서 boolean 리터럴 판별식은 좁혀지지 않는다.
-      if (!('state' in check)) {
+      if (!check.allowed) {
         await this.safeReply(interaction, resolveResultMessage(this.i18n, locale, check));
         return;
       }
@@ -150,7 +150,7 @@ export class BotAutoChannelControlHandler {
   ): Promise<void> {
     const isLock = parsed.action === AUTO_CHANNEL_CONTROL_ACTION.LOCK;
     try {
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       const result = await this.apiClient.autoChannelControlLock({
         guildId: ctx.guildId,
@@ -192,13 +192,13 @@ export class BotAutoChannelControlHandler {
 
       if (!CHANNEL_ID_PATTERN.test(channelId) || channelId !== interaction.channelId) {
         await interaction.reply({
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
           content: this.i18n.t(locale, 'errors.invalidRequest'),
         });
         return;
       }
 
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       // 🔒 항상 `?? ''` — API DTO(userLimitInput: @IsString())가 null 을 거부한다.
       const userLimitInput =
@@ -289,7 +289,7 @@ export class BotAutoChannelControlHandler {
     content: string,
   ): Promise<void> {
     try {
-      await interaction.reply({ ephemeral: true, content });
+      await interaction.reply({ flags: MessageFlags.Ephemeral, content });
     } catch {
       // 응답 실패 무시
     }

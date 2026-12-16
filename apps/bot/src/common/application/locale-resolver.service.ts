@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
-import { DEFAULT_LOCALE, isSupportedLocale } from '@onyu/shared';
+import { DEFAULT_LOCALE, getErrorMessage, isSupportedLocale } from '@onyu/shared';
 
 /**
  * 저장된 user locale 조회 결과의 인메모리 캐시 TTL(ms).
@@ -84,7 +84,7 @@ export class LocaleResolverService {
       this.logger.warn({
         event: '[LOCALE] getUserLocale failed',
         userId,
-        message: error instanceof Error ? error.message : String(error),
+        message: getErrorMessage(error),
       });
       return null;
     }

@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { BotApiClientModule } from '@onyu/bot-api-client';
+import { foldExtraLogArgsHook, resolveLogLevel } from '@onyu/shared/node/logging';
 import { type IncomingMessage } from 'http';
 import { LoggerModule } from 'nestjs-pino';
 
@@ -13,8 +14,6 @@ import { DiscordConfig } from './config/discord.config';
 import { BotEventModule } from './event/bot-event.module';
 import { BotMetricsModule } from './monitoring/bot-metrics.module';
 import { InteractionDiagnosticsModule } from './monitoring/interaction-diagnostics/interaction-diagnostics.module';
-import { foldExtraLogArgsHook } from './monitoring/logging/fold-extra-log-args';
-import { resolveLogLevel } from './monitoring/logging/log-level';
 import { BotSchedulerModule } from './scheduler/bot-scheduler.module';
 
 const METRICS_PATH = '/metrics';

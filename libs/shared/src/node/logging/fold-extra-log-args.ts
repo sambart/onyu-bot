@@ -1,5 +1,3 @@
-import type { Options } from 'pino-http';
-
 /**
  * pino 가 메시지에 끼워 넣는 printf 자리표시자. 이 개수만큼의 추가 인자는 pino 가 소비하고,
  * 그 뒤의 인자는 출력에 반영하지 않고 버린다.
@@ -8,7 +6,13 @@ const FORMAT_PLACEHOLDER = /%[sdifjoO]/g;
 /** V8 스택 문자열의 프레임 줄 (`\n    at fn (file:line:col)`) */
 const STACK_FRAME = /\n\s+at /;
 
-type LogMethodHook = NonNullable<NonNullable<Options['hooks']>['logMethod']>;
+/**
+ * pino `hooks.logMethod` 가 넘기는 원래 로그 함수의 면 — shared 는 `pino-http` 에 의존하지 않으므로 구조적으로 둔다
+ * (api · bot 의 `LoggerModule.forRoot({ pinoHttp: { hooks: { logMethod } } })` 에서 pino 의 `LogFn` 이 이 면을 만족한다).
+ */
+interface LogMethodTarget {
+  apply(thisArg: unknown, args: unknown[]): unknown;
+}
 
 /**
  * pino 가 버릴 추가 인자를 로그 객체 필드로 옮긴다.
@@ -41,11 +45,14 @@ export function foldExtraLogArgs(args: readonly unknown[]): unknown[] {
 }
 
 /** pino `hooks.logMethod` — 모든 레벨 호출에 {@link foldExtraLogArgs} 를 적용한다. */
-export const foldExtraLogArgsHook: LogMethodHook = function (inputArgs, method) {
-  // as 단언: foldExtraLogArgs 는 첫 두 인자의 형태만 바꾸므로 LogFn 인자 계약을 그대로 유지한다
-  const folded = foldExtraLogArgs(inputArgs) as Parameters<typeof method>;
-  method.apply(this, folded);
-};
+export function foldExtraLogArgsHook(
+  this: unknown,
+  inputArgs: readonly unknown[],
+  method: LogMethodTarget,
+): void {
+  // foldExtraLogArgs 는 첫 두 인자의 형태만 바꾸므로 LogFn 인자 계약을 그대로 유지한다
+  method.apply(this, foldExtraLogArgs(inputArgs));
+}
 
 function isMergeableObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !(value instanceof Error);

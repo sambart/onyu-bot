@@ -4,6 +4,7 @@
  */
 import type { BotApiClientService } from '@onyu/bot-api-client';
 import type { CommandInteraction, EmbedBuilder } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../common/application/bot-i18n.service';
@@ -34,6 +35,9 @@ describe('HelpCommand', () => {
   let command: HelpCommand;
 
   beforeEach(() => {
+    // 결산 노출 창 밖으로 고정 — 창 안이면 /결산 안내 줄이 붙는다(ONYU-458)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
     const i18n = new BotI18nService();
     i18n.onModuleInit();
     command = new HelpCommand(
@@ -45,6 +49,7 @@ describe('HelpCommand', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     if (originalWebUrl === undefined) {
       delete process.env['WEB_URL'];
     } else {
@@ -133,6 +138,34 @@ describe('HelpCommand', () => {
     expect(getReplyDescription(member)).not.toContain(adminText);
   });
 
+  it('ONYU-458 — 결산 노출 창 안에서는 /결산 안내를 대시보드 링크 앞에 1줄 넣는다(ko)', async () => {
+    vi.setSystemTime(new Date('2026-12-20T03:00:00Z'));
+    const interaction = makeInteraction();
+
+    await command.onHelp(interaction);
+
+    const description = getReplyDescription(interaction);
+    expect(description).toContain('/결산');
+    expect(description.indexOf('/결산')).toBeLessThan(description.indexOf('/select-guild'));
+  });
+
+  it('ONYU-458 — en 로케일에서는 /recap 으로 안내한다', async () => {
+    vi.setSystemTime(new Date('2026-12-20T03:00:00Z'));
+    const interaction = makeInteraction({ locale: 'en-US' });
+
+    await command.onHelp(interaction);
+
+    expect(getReplyDescription(interaction)).toContain('/recap');
+  });
+
+  it('ONYU-458 — 결산 노출 창 밖에서는 결산 안내를 내지 않는다(F-RECAP-001 티저 없음)', async () => {
+    const interaction = makeInteraction();
+
+    await command.onHelp(interaction);
+
+    expect(getReplyDescription(interaction)).not.toContain('/결산');
+  });
+
   it('DM(guildId: null)에서도 관리자 링크 없이 정상 응답한다(errors.guildOnly로 종료하지 않음)', async () => {
     const interaction = makeInteraction({ guildId: null });
 
@@ -142,12 +175,14 @@ describe('HelpCommand', () => {
     expect(getReplyDescription(interaction)).not.toContain('getting-started');
   });
 
-  it('ephemeral: true 로 응답한다', async () => {
+  it('flags: MessageFlags.Ephemeral 로 응답한다', async () => {
     const interaction = makeInteraction();
 
     await command.onHelp(interaction);
 
-    expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({ ephemeral: true }));
+    expect(interaction.reply).toHaveBeenCalledWith(
+      expect.objectContaining({ flags: MessageFlags.Ephemeral }),
+    );
   });
 
   it('WEB_URL 미설정 시 https://onyu.dev 로 폴백한다', async () => {

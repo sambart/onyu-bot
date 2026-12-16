@@ -13,6 +13,7 @@
  */
 import type { BotApiClientService, StickyMessageConfigItem } from '@onyu/bot-api-client';
 import type { CommandInteraction, EmbedBuilder } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -89,7 +90,7 @@ describe('StickyMessageListCommand', () => {
 
     expect(interaction.reply).toHaveBeenCalledWith({
       content: i18n.t('ko', 'errors.manageGuildOnly'),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(apiClient.getStickyMessageConfigs).not.toHaveBeenCalled();
     expect(interaction.deferReply).not.toHaveBeenCalled();
@@ -104,7 +105,7 @@ describe('StickyMessageListCommand', () => {
 
     expect(interaction.reply).toHaveBeenCalledWith({
       content: i18n.t('ko', 'errors.guildOnly'),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(apiClient.getStickyMessageConfigs).not.toHaveBeenCalled();
     expect(interaction.deferReply).not.toHaveBeenCalled();
@@ -118,7 +119,7 @@ describe('StickyMessageListCommand', () => {
 
     await command.onList(interaction);
 
-    expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+    expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
     const content = getEditReplyStringContent(interaction);
     expect(content).toBe(i18n.t('ko', 'commands.stickyListEmpty'));
   });

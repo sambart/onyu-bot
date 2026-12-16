@@ -10,11 +10,12 @@ import {
   pickLocale,
   toDurationParts,
 } from '@onyu/shared';
-import { type ButtonInteraction, EmbedBuilder, type Interaction } from 'discord.js';
+import { type ButtonInteraction, EmbedBuilder, type Interaction, MessageFlags } from 'discord.js';
 
 import { isGuildAdmin } from '../../command/level/guild-admin';
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
+import { respondWithErrorNotice } from '../../common/util/interaction-response.util';
 
 /** i18n 네임스페이스 — commands (BotI18nService.BOT_NAMESPACES에 이미 포함) */
 const NS = 'commands';
@@ -66,7 +67,7 @@ export class BotMeInteractionHandler {
     const userId = interaction.user.id;
 
     try {
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const locale = await this.localeResolver.resolve(userId, guildId, interaction.locale);
 
       if (interaction.customId === CUSTOM_ID_ACTIVITY_DETAIL) {
@@ -272,14 +273,15 @@ export class BotMeInteractionHandler {
   ): Promise<void> {
     try {
       const locale = await this.localeResolver.resolve(userId, guildId, interaction.locale);
-      const content = this.i18n.t(locale, `${NS}.meActivityFetchError`);
-      if (interaction.isRepliable() && (interaction.replied || interaction.deferred)) {
-        await interaction.followUp({ ephemeral: true, content });
-      } else if (interaction.isRepliable()) {
-        await interaction.reply({ ephemeral: true, content });
-      }
+      if (!interaction.isRepliable()) return;
+      await respondWithErrorNotice(
+        interaction,
+        this.i18n.t(locale, `${NS}.meActivityFetchError`),
+        this.logger,
+        { afterAck: 'followUp', failureLog: 'silent' },
+      );
     } catch {
-      // Discord 응답 자체가 실패한 경우 무시
+      // 로케일 조회 실패는 무시 — 안내 전송 실패도 헬퍼가 조용히 삼킨다(failureLog silent, EC-CP-49)
     }
   }
 }

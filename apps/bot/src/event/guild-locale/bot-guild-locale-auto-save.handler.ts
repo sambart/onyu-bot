@@ -1,6 +1,7 @@
 import { On } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService } from '@onyu/bot-api-client';
+import { getErrorMessage } from '@onyu/shared';
 import type { Guild } from 'discord.js';
 
 /**
@@ -26,7 +27,7 @@ export class BotGuildLocaleAutoSaveHandler {
       );
     } catch (err: unknown) {
       this.logger.warn(
-        `[GUILD-LOCALE] auto-save failed: guild=${guild.id} err=${err instanceof Error ? err.message : String(err)}`,
+        `[GUILD-LOCALE] auto-save failed: guild=${guild.id} err=${getErrorMessage(err)}`,
       );
     }
   }

@@ -4,6 +4,7 @@
  */
 import type { BotApiClientService, MissionMyResponse } from '@onyu/bot-api-client';
 import type { ButtonInteraction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -65,13 +66,13 @@ describe('BotNewbieInteractionHandler', () => {
   // MISSION_MY 버튼 — ephemeral 응답, 참여/미참여 분기
   // ──────────────────────────────────────────────────────
   describe('newbie_mission:my 버튼 (MISSION_MY)', () => {
-    it('버튼 클릭 시 deferReply({ephemeral: true})를 먼저 호출한다', async () => {
+    it('버튼 클릭 시 deferReply({flags: MessageFlags.Ephemeral})를 먼저 호출한다', async () => {
       const interaction = makeButtonInteraction();
       apiClient.getMyMissionData.mockResolvedValue({ ok: true, hasMission: false });
 
       await handler.handle(interaction);
 
-      expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+      expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
     });
 
     it('apiClient.getMyMissionData를 guildId, 클릭한 사용자 id로 호출한다', async () => {
@@ -294,7 +295,7 @@ describe('BotNewbieInteractionHandler', () => {
 
       expect(interaction.deferReply).not.toHaveBeenCalled();
       expect(interaction.reply).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '잘못된 요청입니다.',
       });
       expect(apiClient.getMyMissionData).not.toHaveBeenCalled();
@@ -307,7 +308,7 @@ describe('BotNewbieInteractionHandler', () => {
       await handler.handle(interaction);
 
       expect(interaction.followUp).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '오류가 발생했습니다. 잠시 후 다시 시도하세요.',
       });
     });
@@ -363,7 +364,7 @@ describe('BotNewbieInteractionHandler', () => {
       expect(apiClient.refreshMissionEmbed).not.toHaveBeenCalled();
       expect(interaction.deferReply).not.toHaveBeenCalled();
       expect(interaction.reply).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '잘못된 요청입니다.',
       });
     });
@@ -472,7 +473,7 @@ describe('BotNewbieInteractionHandler', () => {
       expect(apiClient.refreshMissionEmbed).toHaveBeenCalledTimes(1);
       expect(interaction2.deferReply).not.toHaveBeenCalled();
       expect(interaction2.reply).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '잠시 후 다시 시도해주세요.',
       });
     });
@@ -576,7 +577,7 @@ describe('BotNewbieInteractionHandler', () => {
       await handler.handle(interaction);
 
       expect(interaction.reply).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: 'Invalid request.',
       });
     });

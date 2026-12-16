@@ -2,6 +2,7 @@ import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { getErrorMessage } from '@onyu/shared';
 
 const HEALTHCHECKS_BASE_URL = 'https://hc-ping.com';
 const HEARTBEAT_TIMEOUT_MS = 5000;
@@ -30,7 +31,7 @@ export class HeartbeatService {
     if (!this.pingKey) return;
 
     void this.fire(this.pingKey, slug).catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = getErrorMessage(error);
       this.logger.debug(`[HEARTBEAT] ping 실패 slug=${slug}: ${message}`);
     });
   }

@@ -9,6 +9,7 @@ import type {
   MeActivityDetailResponse,
 } from '@onyu/bot-api-client';
 import type { ButtonInteraction, EmbedBuilder, Interaction } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -149,7 +150,7 @@ describe('BotMeInteractionHandler', () => {
 
       await handler.handle(interaction);
 
-      expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+      expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
     });
 
     it('apiClient.getMeActivityDetail을 guildId, 클릭자 본인 id로 호출한다(카드 소유자 아님)', async () => {
@@ -414,7 +415,7 @@ describe('BotMeInteractionHandler', () => {
 
       await handler.handle(interaction);
 
-      expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+      expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
     });
 
     it('apiClient.getLevelLeaderboardCard를 guildId, page=1, limit=10, 클릭자 viewerUserId로 호출한다(페이지 버튼 없음, 페이지 1 고정)', async () => {
@@ -537,7 +538,7 @@ describe('BotMeInteractionHandler', () => {
       await handler.handle(interaction);
 
       expect(interaction.followUp).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '조회 중 오류가 발생했습니다.',
       });
     });
@@ -549,7 +550,7 @@ describe('BotMeInteractionHandler', () => {
       await handler.handle(interaction);
 
       expect(interaction.followUp).toHaveBeenCalledWith({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: '조회 중 오류가 발생했습니다.',
       });
     });

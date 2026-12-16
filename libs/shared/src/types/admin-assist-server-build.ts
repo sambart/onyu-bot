@@ -507,6 +507,8 @@ export interface ServerBuildPreview {
   roleHierarchy?: ServerBuildRoleHierarchy;
   /** 설정 연결(ONYU-389) — 템플릿 자동방 입구를 새로 만들고 아직 설정되지 않은 길드에서만 키가 있다(없으면 종전 응답과 같다) */
   autoChannelSetup?: ServerBuildAutoChannelSetup;
+  /** 고른 기능 블록 중 결과가 없는 조각(ONYU-470) — 1건 이상일 때만 키가 있다 */
+  featureBlockGaps?: ServerBuildFeatureBlockGap[];
   /** 복구 빌드(`kind='restore'`)에서만 키가 있다 */
   kind?: AdminAssistBuildKind;
   /** 복구 빌드(`kind='restore'`)에서만 키가 있다 — 원 빌드 · 단위 · 대상 · 충돌 · 복구 불가 */
@@ -516,6 +518,8 @@ export interface ServerBuildPreview {
 export interface ServerBuildTemplateSummary {
   id: ServerBuildTemplateId;
   compatibleServerTypes: ServerBuildServerType[] | 'all';
+  /** 템플릿이 기본으로 고르는 기능 블록(ONYU-470) — 기능 블록 스위치 on 일 때만 키가 있다 */
+  featureBlocks?: ServerBuildFeatureBlockId[];
 }
 
 export type ServerBuildQuota = QuotaItemBase & { scope: 'server-build' };
@@ -540,6 +544,8 @@ export interface ServerBuildDesignStatusResponse {
   bot: ServerBuildBotSummary | null;
   /** 읽기 실패를 200 으로 알린다(상태 화면 용도 — E12 는 503) */
   discordState: 'ok' | 'unavailable';
+  /** 기능 블록 선택지(ONYU-470) — 설계 스위치 ∧ 기능 블록 스위치 on 일 때만 키가 있다(없으면 웹은 선택지를 숨긴다) */
+  featureBlocks?: ServerBuildFeatureBlockOption[];
 }
 
 /**
@@ -565,6 +571,8 @@ export interface ServerBuildDesignRequest {
   requestText?: string;
   templateId?: ServerBuildTemplateId;
   locale?: ServerBuildLocale;
+  /** 고른 기능 블록(ONYU-470) — 생략하면 템플릿 기본 블록(자유 설명이면 없음). 기능 블록 스위치 off 면 무시 */
+  featureBlocks?: ServerBuildFeatureBlockId[];
 }
 
 /** E13 요청 바디 — 생략한 필드는 저장값을 유지한다. */
@@ -573,6 +581,8 @@ export interface ServerBuildRedesignRequest {
   requestText?: string;
   templateId?: ServerBuildTemplateId;
   locale?: ServerBuildLocale;
+  /** 생략하면 저장값(없으면 템플릿 기본 블록)을 유지한다 */
+  featureBlocks?: ServerBuildFeatureBlockId[];
 }
 
 /** E14 요청 바디 — 편집 상태 전체 replace(델타 아님). */
@@ -780,7 +790,43 @@ export type ServerBuildWiringTarget =
   | 'auto_channel_entry'
   | 'welcome_channel'
   | 'weekly_report_channel'
-  | 'admin_log_channel';
+  | 'admin_log_channel'
+  // 기능 블록(ONYU-470)이 새로 여는 대상 — 역할 대상은 채널이 아니라 역할 항목을 가리킨다
+  | 'level_channel'
+  | 'level_reward_role'
+  | 'newbie_role'
+  | 'inactive_role'
+  | 'role_panel_channel';
+
+/**
+ * 선택형 Onyu 기능 블록(ONYU-470 F-ADMIN-ASSIST-215) — 설계 화면에서 고르면 서버가 해당 채널 · 역할 조각을 청사진에 결정론으로
+ * 합친다(LLM 0). 값 목록 정본은 `ADMIN_ASSIST_BUILD_FEATURE_BLOCK_IDS`.
+ */
+export type ServerBuildFeatureBlockId =
+  | 'auto_channel'
+  | 'welcome'
+  | 'weekly_report'
+  | 'admin_log'
+  | 'level'
+  | 'newbie_role'
+  | 'inactive_role'
+  | 'role_panel';
+
+/**
+ * 고른 블록 중 결과가 없는 조각(ONYU-470) — `not_added` 구조에 넣지 못함(상한 · key 충돌) · `existing` 서버에 같은 이름이
+ * 있어 새로 만들지 않음(배선 안내 없음) · `excluded` 미리보기에서 빠짐(사유는 그 항목).
+ */
+export interface ServerBuildFeatureBlockGap {
+  block: ServerBuildFeatureBlockId;
+  target: ServerBuildWiringTarget;
+  reason: 'not_added' | 'existing' | 'excluded';
+}
+
+/** E11 기능 블록 선택지 1건 — 그 기능이 이미 설정돼 있으면 `isConfigured` true, 판정 불가(설정 읽기 실패)면 null. */
+export interface ServerBuildFeatureBlockOption {
+  id: ServerBuildFeatureBlockId;
+  isConfigured: boolean | null;
+}
 
 /** E17 배선 힌트 — Discord ID · 멤버 정보 없음(F-158). */
 export interface ServerBuildWiringSuggestion {

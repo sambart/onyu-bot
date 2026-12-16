@@ -5,6 +5,7 @@ import {
   baseIgnores,
   hygieneRuleBlocks,
   i18nRuleBlocks,
+  testWarningRelaxBlock,
   typeCheckedRules,
 } from '../../eslint.config.base.mjs';
 
@@ -28,8 +29,7 @@ export default [
   {
     rules: {
       ...typeCheckedRules,
-      // strictNullChecks: false 이므로 비활성화 — strictNullChecks 활성화 후 제거
-      '@typescript-eslint/prefer-nullish-coalescing': 'off',
+      // 기존 `||` 기본값은 eslint-suppressions.json 베이스라인(ONYU-433) — `??` 로 바꾸면 빈 문자열 · 0 · false 처리가 달라지므로 파일을 고칠 때 건별로 판단한다
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
   },
@@ -42,4 +42,6 @@ export default [
 
   // 패턴 위생 — A3(사유 없는 eslint-disable · 조용한 .catch)은 소스 정리 완료, A4(타입 단언 사유)는 eslint-suppressions.json 베이스라인(신규 위반은 즉시 error)
   ...hygieneRuleBlocks({ sourceFiles: ['src/**/*.ts'] }),
+
+  testWarningRelaxBlock,
 ];

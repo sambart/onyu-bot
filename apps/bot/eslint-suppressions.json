@@ -9,6 +9,11 @@
       "count": 1
     }
   },
+  "src/command/version.command.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": {
+      "count": 1
+    }
+  },
   "src/common/application/bot-i18n.service.ts": {
     "onyu-hygiene/require-assertion-reason": {
       "count": 1

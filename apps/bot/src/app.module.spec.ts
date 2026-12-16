@@ -15,11 +15,11 @@
 import 'reflect-metadata';
 
 import { ConfigService } from '@nestjs/config';
+import { foldExtraLogArgsHook } from '@onyu/shared/node/logging';
 import { LoggerModule, PARAMS_PROVIDER_TOKEN } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from './app.module';
-import { foldExtraLogArgsHook } from './monitoring/logging/fold-extra-log-args';
 
 interface DynamicModule {
   module: unknown;

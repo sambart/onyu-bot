@@ -17,6 +17,7 @@ import type {
 import { MESSAGE_CODE } from '@onyu/shared';
 import { AxiosError, type AxiosResponse } from 'axios';
 import type { ChatInputCommandInteraction, GuildMember, User } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
@@ -125,7 +126,7 @@ describe('BestFriendCommand', () => {
 
     await command.onBestFriend(interaction, new BestFriendCommandDto());
 
-    expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+    expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
     expect(apiClient.getDuoChemistry).toHaveBeenCalledTimes(1);
     expect(apiClient.getMyBestFriends).not.toHaveBeenCalled();
 
@@ -171,7 +172,7 @@ describe('BestFriendCommand', () => {
 
     expect(interaction.reply).toHaveBeenCalledWith({
       content: '봇과의 케미는 집계되지 않아요.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(apiClient.getMyBestFriends).not.toHaveBeenCalled();
     expect(apiClient.getDuoChemistry).not.toHaveBeenCalled();
@@ -189,7 +190,7 @@ describe('BestFriendCommand', () => {
 
     expect(interaction.reply).toHaveBeenCalledWith({
       content: '상대가 이 서버의 멤버가 아니에요.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(apiClient.getMyBestFriends).not.toHaveBeenCalled();
     expect(apiClient.getDuoChemistry).not.toHaveBeenCalled();
@@ -204,7 +205,7 @@ describe('BestFriendCommand', () => {
 
     expect(interaction.reply).toHaveBeenCalledWith({
       content: '서버에서만 사용 가능한 명령어입니다.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     expect(apiClient.getMyBestFriends).not.toHaveBeenCalled();
     expect(apiClient.getDuoChemistry).not.toHaveBeenCalled();
@@ -402,7 +403,7 @@ describe('BestFriendCommand', () => {
 
     await command.onBestFriend(interaction, new BestFriendCommandDto());
 
-    expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+    expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
     expect(interaction.editReply).toHaveBeenCalledWith({
       content: '이 멤버와의 케미 카드는 표시할 수 없어요.',
       components: [],

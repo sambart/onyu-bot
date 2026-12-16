@@ -2,7 +2,8 @@ import { Channel, Param, ParamType } from '@discord-nestjs/core';
 import { ChannelType } from 'discord.js';
 
 export class StickyMessageDeleteDto {
-  @Channel([ChannelType.GuildText])
+  // 공지 채널도 웹에서 고정메세지 대상으로 저장할 수 있다 — 여기서 빼면 지울 수 없는 상태가 생긴다 (ONYU-480)
+  @Channel([ChannelType.GuildText, ChannelType.GuildAnnouncement])
   @Param({
     name: 'channel',
     nameLocalizations: { ko: '채널' },

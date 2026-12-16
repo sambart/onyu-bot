@@ -19,9 +19,11 @@ import type {
   ButtonInteraction,
   Interaction,
 } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 
 import { BotI18nService } from '../../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../../common/application/locale-resolver.service';
+import { respondWithErrorNotice } from '../../common/util/interaction-response.util';
 import { resolveTrustedGuildId } from '../../common/util/trusted-guild-id.util';
 import { tryConsumeMissionRefresh } from './mission-refresh-cooldown';
 
@@ -102,19 +104,16 @@ export class BotNewbieInteractionHandler {
         error instanceof Error ? error.stack : error,
       );
 
-      try {
-        const content = this.i18n.t(locale, 'errors.genericError');
-        if (interaction.replied || interaction.deferred) {
-          await interaction.followUp({ ephemeral: true, content });
-        } else {
-          await interaction.reply({ ephemeral: true, content });
-        }
-      } catch (replyError) {
-        this.logger.error(
-          '[BOT] Failed to send error reply',
-          replyError instanceof Error ? replyError.stack : replyError,
-        );
-      }
+      await respondWithErrorNotice(
+        interaction,
+        this.i18n.t(locale, 'errors.genericError'),
+        this.logger,
+        {
+          afterAck: 'followUp',
+          failureLog: 'error',
+          failureMessage: '[BOT] Failed to send error reply',
+        },
+      );
     }
   }
 
@@ -140,13 +139,13 @@ export class BotNewbieInteractionHandler {
     const cooldownKey = interaction.channelId ? `${guildId}:${interaction.channelId}` : guildId;
     if (!tryConsumeMissionRefresh(cooldownKey)) {
       await interaction.reply({
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         content: this.i18n.t(locale, 'newbie.missionRefreshCooldown'),
       });
       return;
     }
 
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     try {
       await this.apiClient.refreshMissionEmbed({ guildId });
@@ -180,7 +179,7 @@ export class BotNewbieInteractionHandler {
     }
 
     const memberId = interaction.user.id;
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const response = await this.apiClient.getMyMissionData(guildId, memberId);
     await interaction.editReply({ content: this.formatMyMissionContent(response, locale) });
   }
@@ -198,7 +197,7 @@ export class BotNewbieInteractionHandler {
       `[BOT] guildId mismatch: customId=${customId} interactionGuild=${interaction.guildId}`,
     );
     await interaction.reply({
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
       content: this.i18n.t(locale, 'errors.invalidRequest'),
     });
   }
@@ -361,7 +360,7 @@ export class BotNewbieInteractionHandler {
         return;
       }
       const userId = interaction.user.id;
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const response = await this.apiClient.getMyHuntingData(guildId, userId);
 
       if (isMocoMyCanvasResponse(response)) {

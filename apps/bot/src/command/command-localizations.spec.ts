@@ -30,6 +30,7 @@ import { RankCommandDto } from './level/rank.dto';
 import { MeCommand } from './me.command';
 import { MeCommandDto } from './me.dto';
 import { ProfileCommand } from './profile.command';
+import { RecapCommand } from './recap.command';
 import { StickyMessageDeleteCommand } from './sticky-message/sticky-message-delete.command';
 import { StickyMessageDeleteDto } from './sticky-message/sticky-message-delete.dto';
 import { StickyMessageListCommand } from './sticky-message/sticky-message-list.command';
@@ -65,6 +66,8 @@ const COMMANDS: Type[] = [
   RankCommand,
   LeaderboardCommand,
   AdminAssistCommand,
+  // ONYU-458 — 옵션 없음(이름 ko 만 · 설명 4개 로케일)
+  RecapCommand,
 ];
 
 const OPTIONS: Array<{ dto: Type; property: string }> = [
@@ -177,8 +180,8 @@ describe('슬래시 커맨드 현지화 — es 두 키 동일', () => {
 });
 
 describe('슬래시 커맨드 현지화 — 검증 범위', () => {
-  it('검증 대상 커맨드가 등록 커맨드 11종, 옵션이 8곳이다 (신규 추가 시 목록 갱신 강제)', () => {
-    expect(COMMANDS).toHaveLength(11);
+  it('검증 대상 커맨드가 등록 커맨드 12종, 옵션이 8곳이다 (신규 추가 시 목록 갱신 강제)', () => {
+    expect(COMMANDS).toHaveLength(12);
     expect(OPTIONS).toHaveLength(8);
   });
 });

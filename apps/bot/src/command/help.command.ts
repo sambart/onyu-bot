@@ -1,11 +1,12 @@
 import { Command, Handler, InteractionEvent } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BRAND_INT } from '@onyu/shared';
-import { CommandInteraction, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import { CommandInteraction, EmbedBuilder, MessageFlags, PermissionFlagsBits } from 'discord.js';
 
 import { BotI18nService } from '../common/application/bot-i18n.service';
 import { LocaleResolverService } from '../common/application/locale-resolver.service';
 import { getWebUrl } from '../common/util/web-url.util';
+import { isRecapWindowOpen } from './me-recap-card';
 
 /**
  * `/help`(`/도움말`) 슬래시 커맨드 — Onyu 주요 기능 요약 + 대시보드 링크 안내(F-GENERAL-006).
@@ -51,6 +52,10 @@ export class HelpCommand {
         this.i18n.t(locale, 'commands.helpCompatNote'),
         this.i18n.t(locale, 'commands.helpDashboardLink', { url: `${webUrl}/select-guild` }),
       ];
+      // 결산 노출 창 안에서만 전용 커맨드를 알린다(ONYU-458 N4 · F-RECAP-001 "티저 · 예고 없음")
+      if (isRecapWindowOpen()) {
+        lines.splice(lines.length - 1, 0, this.i18n.t(locale, 'commands.helpRecapNote'));
+      }
 
       if (
         interaction.guildId &&
@@ -70,12 +75,12 @@ export class HelpCommand {
         .setDescription(lines.join('\n\n'))
         .setColor(BRAND_INT);
 
-      await interaction.reply({ embeds: [embed], ephemeral: true });
+      await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
     } catch (error) {
       this.logger.error('Help command error', error instanceof Error ? error.stack : String(error));
       await interaction.reply({
         content: this.i18n.t(locale, 'errors.genericError'),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     }
   }

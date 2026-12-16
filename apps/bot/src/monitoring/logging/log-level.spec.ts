@@ -1,6 +1,5 @@
+import { LOG_LEVELS, resolveLogLevel } from '@onyu/shared/node/logging';
 import { describe, expect, it } from 'vitest';
-
-import { LOG_LEVELS, resolveLogLevel } from './log-level';
 
 describe('resolveLogLevel (bot — env 스키마가 없어 이 함수가 부팅 검증을 맡는다)', () => {
   it('비어 있으면 기존 기본값 — 운영 info · 그 외 debug', () => {

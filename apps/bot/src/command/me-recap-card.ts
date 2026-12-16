@@ -2,7 +2,9 @@ import type { Logger } from '@nestjs/common';
 import type { BotApiClientService, MeRecapBotResponse } from '@onyu/bot-api-client';
 import {
   buildRecapEntryQuery,
+  getErrorMessage,
   getRecapWindowPhase,
+  MS_PER_SECOND,
   parseLocale,
   RECAP_YEAR,
   type RecapWindowPhase,
@@ -14,13 +16,22 @@ import {
   ButtonBuilder,
   ButtonStyle,
   type ChatInputCommandInteraction,
+  MessageFlags,
 } from 'discord.js';
 
 import type { BotI18nService } from '../common/application/bot-i18n.service';
 import { getWebUrl } from '../common/util/web-url.util';
+import {
+  buildRecapCooldownKey,
+  getRecapUserCooldownRemainingMs,
+  releaseRecapSlot,
+  startRecapUserCooldown,
+  tryAcquireRecapSlot,
+} from './me-recap-cooldown';
 
 /**
- * `/me 보기:결산`(연말 결산 카드) 처리 함수군 — `MeCommand` 가 `deferReply` 앞에서 위임한다.
+ * 연말 결산 카드 처리 함수군 — `/me 보기:결산`(`MeCommand`) 과 `/recap`(`/결산`, `RecapCommand` — ONYU-458)
+ * 두 진입이 `deferReply` 앞에서 같은 `handleRecapView` 로 위임한다(응답 · 쿨다운 동일).
  * 기존 profile 경로(`me-profile-card.ts`)와 라우트·쿼터(me-ment)가 분리돼 있으므로 이 파일은
  * 프로필 경로를 호출하지 않는다.
  */
@@ -43,6 +54,23 @@ export function resolveRecapNow(): Date {
 
 function isProductionEnv(): boolean {
   return process.env['NODE_ENV'] === PRODUCTION_ENV;
+}
+
+/** 결산 노출 창 안인지 — 안내 문구(`/recap` 커맨드 이름)는 창 안에서만 낸다(F-RECAP-001 "티저 · 예고 없음"). */
+export function isRecapWindowOpen(now: Date = resolveRecapNow()): boolean {
+  return getRecapWindowPhase(now, RECAP_YEAR) === 'open';
+}
+
+/**
+ * 전용 커맨드 안내 한 줄(ONYU-458 · 평문 커맨드 이름 — 리뷰 N4). 창 밖이면 null.
+ * 커맨드 이름은 로케일 문구가 가진다(ko `/결산` · 그 밖 `/recap`).
+ */
+export function buildRecapCommandHint(
+  i18n: BotI18nService,
+  locale: string,
+  now: Date = resolveRecapNow(),
+): string | null {
+  return isRecapWindowOpen(now) ? i18n.t(locale, 'commands.recapCommandHint') : null;
 }
 
 /** 창 밖 단계(시작 전/종료)에 해당하는 안내 문구 */
@@ -119,8 +147,9 @@ export function buildRecapReadyReply(params: {
       summary: summaryLine,
     }),
   });
+  // 채널에서 카드를 본 다른 멤버에게 전용 커맨드를 알린다(ONYU-458). ready 는 창 안 응답이라 창 판정 없이 붙인다.
   return {
-    content: summaryLine,
+    content: `${summaryLine}\n${i18n.t(locale, 'commands.recapCommandHint')}`,
     files: [attachment],
     components: [buildRecapButtonRow(i18n, locale, guildId)],
   };
@@ -156,19 +185,18 @@ export async function replaceWithEphemeralNotice(
   try {
     await interaction.deleteReply();
   } catch (error) {
-    logger.warn(
-      `Ephemeral notice deleteReply failed: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    logger.warn(`Ephemeral notice deleteReply failed: ${getErrorMessage(error)}`);
   }
-  await interaction.followUp({ content, ephemeral: true });
+  await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
 }
 
 /**
- * `/me 보기:결산` 본 처리. `interaction.guildId` 는 호출부가 보장한다.
- * 창 밖이면 API·defer 없이 ephemeral reply 하고, 창 안이면 B1 을 호출해 공개 카드로 응답한다.
+ * 결산 카드 본 처리(`/me 보기:결산` · `/recap` 공용). `interaction.guildId` 는 호출부가 보장한다.
+ * 창 밖이면 API·defer 없이 ephemeral reply 하고, 창 안이면 실행자 쿨다운(ONYU-458 N2)을 확인한 뒤
+ * B1 을 호출해 공개 카드로 응답한다. 쿨다운 거부는 ephemeral · API 미호출(command-policy §3).
  */
 export async function handleRecapView(params: HandleRecapViewParams): Promise<void> {
-  const { interaction, apiClient, i18n, locale, logger } = params;
+  const { interaction, i18n, locale } = params;
   const guildId = interaction.guildId;
   if (!guildId) return;
 
@@ -176,11 +204,43 @@ export async function handleRecapView(params: HandleRecapViewParams): Promise<vo
   if (phase !== 'open') {
     await interaction.reply({
       content: buildRecapWindowNotice(i18n, locale, phase),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
     return;
   }
 
+  const cooldownKey = buildRecapCooldownKey(guildId, interaction.user.id);
+  const remainingMs = getRecapUserCooldownRemainingMs(cooldownKey);
+  if (remainingMs > 0) {
+    await interaction.reply({
+      content: i18n.t(locale, 'commands.recapUserCooldown', {
+        seconds: Math.ceil(remainingMs / MS_PER_SECOND),
+      }),
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+  // 쿨다운은 게시 후에 시작하므로, 같은 실행자의 동시 실행은 실행 슬롯으로 1건만 통과시킨다.
+  // 아직 게시 전이라 남은 초가 없다 — 쿨다운 문구 대신 "만드는 중" 안내를 쓴다.
+  if (!tryAcquireRecapSlot(cooldownKey)) {
+    await interaction.reply({
+      content: i18n.t(locale, 'commands.recapInFlight'),
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  try {
+    const isPosted = await postRecapCard(params, guildId);
+    if (isPosted) startRecapUserCooldown(cooldownKey);
+  } finally {
+    releaseRecapSlot(cooldownKey);
+  }
+}
+
+/** 공개 defer → B1 조회 → 공개 카드 게시. 공개 카드를 게시했으면 true(쿨다운 시작 근거). */
+async function postRecapCard(params: HandleRecapViewParams, guildId: string): Promise<boolean> {
+  const { interaction, apiClient, i18n, locale, logger } = params;
   await interaction.deferReply();
 
   try {
@@ -201,7 +261,7 @@ export async function handleRecapView(params: HandleRecapViewParams): Promise<vo
     const ready = buildRecapReadyReply({ i18n, locale, guildId, displayName, result });
     if (ready) {
       await interaction.editReply(ready);
-      return;
+      return true;
     }
     await replaceWithEphemeralNotice(
       interaction,
@@ -212,4 +272,5 @@ export async function handleRecapView(params: HandleRecapViewParams): Promise<vo
     logger.error('Me recap error', error instanceof Error ? error.stack : String(error));
     await replaceWithEphemeralNotice(interaction, logger, i18n.t(locale, 'commands.meRecapError'));
   }
+  return false;
 }

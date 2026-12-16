@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc",
     "clean": "rm -rf dist",
-    "lint": "eslint \"src/**/*.ts\" --pass-on-unpruned-suppressions",
+    "lint": "eslint \"src/**/*.ts\" --pass-on-unpruned-suppressions --max-warnings 0",
     "lint:prune-suppressions": "eslint \"src/**/*.ts\" --prune-suppressions",
     "lint:fix": "eslint \"src/**/*.ts\" --fix"
   },

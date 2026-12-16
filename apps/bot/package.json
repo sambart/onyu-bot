@@ -9,7 +9,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
-    "lint": "eslint \"src/**/*.ts\" --pass-on-unpruned-suppressions",
+    "lint": "eslint \"src/**/*.ts\" --pass-on-unpruned-suppressions --max-warnings 19",
     "lint:prune-suppressions": "eslint \"src/**/*.ts\" --prune-suppressions",
     "lint:fix": "eslint \"src/**/*.ts\" --fix",
     "test": "vitest run",

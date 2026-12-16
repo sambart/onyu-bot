@@ -1,4 +1,4 @@
-import { isOneOf } from '@onyu/shared';
+import { isOneOf } from '../../helpers/is-one-of';
 
 /** `LOG_LEVEL` 허용값 — pino 레벨 중 `silent` 는 운영 로그를 통째로 끄므로 받지 않는다. */
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace'] as const;

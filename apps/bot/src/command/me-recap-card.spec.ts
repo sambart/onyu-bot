@@ -1,15 +1,18 @@
 import type { Logger } from '@nestjs/common';
 import type { BotApiClientService, MeRecapBotResponse } from '@onyu/bot-api-client';
 import type { ChatInputCommandInteraction, GuildMember } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BotI18nService } from '../common/application/bot-i18n.service';
 import {
+  buildRecapCommandHint,
   buildRecapSummaryContent,
   handleRecapView,
   RECAP_NOW_OVERRIDE_ENV,
   resolveRecapNow,
 } from './me-recap-card';
+import { RECAP_USER_COOLDOWN_MS, resetRecapCooldown } from './me-recap-cooldown';
 
 const GUILD_ID = 'guild-1';
 const OPEN_NOW = new Date('2026-12-20T03:00:00Z');
@@ -61,6 +64,8 @@ describe('me-recap-card', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(OPEN_NOW);
+    // 실행자 쿨다운은 모듈 레벨 상태라 케이스 사이에 남는다(ONYU-458)
+    resetRecapCooldown();
     i18n = new BotI18nService();
     i18n.onModuleInit();
     apiClient = { getRecapCard: vi.fn().mockResolvedValue(readyResponse()) };
@@ -85,7 +90,10 @@ describe('me-recap-card', () => {
       components: Array<{ components: Array<{ toJSON: () => Record<string, unknown> }> }>;
     };
     expect(payload.files[0].name).toBe('recap.png');
-    expect(payload.content).toBe('2026 결산 · 1,234시간 · 올빼미');
+    // 둘째 줄은 전용 커맨드 안내(ONYU-458 N4) — 카드를 본 다른 멤버에게 /결산 을 알린다
+    expect(payload.content).toBe(
+      '2026 결산 · 1,234시간 · 올빼미\n🎁 /결산 (/recap) 으로 내 연말 결산 카드도 채널에 올려 보세요',
+    );
     // ONYU-280 — 첨부 설명(alt)에 표시명과 한 줄 요약을 싣는다
     expect(payload.files[0].description).toBe(
       'Alice 님의 결산 카드 · 2026 결산 · 1,234시간 · 올빼미',
@@ -122,7 +130,7 @@ describe('me-recap-card', () => {
     expect(apiClient.getRecapCard).not.toHaveBeenCalled();
     expect(interaction.reply).toHaveBeenCalledWith({
       content: '2026 결산은 12월 15일에 열려요.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   });
 
@@ -136,7 +144,7 @@ describe('me-recap-card', () => {
     expect(apiClient.getRecapCard).not.toHaveBeenCalled();
     expect(interaction.reply).toHaveBeenCalledWith({
       content: '2026 결산은 종료됐어요.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   });
 
@@ -155,7 +163,7 @@ describe('me-recap-card', () => {
     expect(interaction.deleteReply).toHaveBeenCalled();
     expect(interaction.followUp).toHaveBeenCalledWith({
       content: '올해 기록이 아직 없어요.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   });
 
@@ -173,7 +181,7 @@ describe('me-recap-card', () => {
     expect(interaction.deleteReply).toHaveBeenCalled();
     expect(interaction.followUp).toHaveBeenCalledWith({
       content: '결산을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   });
 
@@ -190,7 +198,7 @@ describe('me-recap-card', () => {
 
     expect(interaction.followUp).toHaveBeenCalledWith({
       content: '2026 결산은 종료됐어요.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   });
 
@@ -204,7 +212,7 @@ describe('me-recap-card', () => {
     expect(logger.warn).toHaveBeenCalled();
     expect(interaction.followUp).toHaveBeenCalledWith({
       content: '결산을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   });
 
@@ -218,6 +226,113 @@ describe('me-recap-card', () => {
       displayName: 'Alice',
       avatarUrl: 'https://cdn/a.png',
       locale: 'ko',
+    });
+  });
+
+  describe('실행자 쿨다운 (ONYU-458 N2 — /me 보기:결산 · /recap 공용)', () => {
+    it('공개 게시 성공 뒤 30초 안의 재실행은 API·defer 없이 ephemeral 로 거부한다', async () => {
+      await run(makeInteraction());
+      vi.setSystemTime(new Date(OPEN_NOW.getTime() + 10_000));
+      const second = makeInteraction();
+
+      await run(second);
+
+      expect(apiClient.getRecapCard).toHaveBeenCalledTimes(1);
+      expect(second.deferReply).not.toHaveBeenCalled();
+      expect(second.reply).toHaveBeenCalledWith({
+        content: '방금 결산 카드를 올렸어요. 20초 후 다시 시도해주세요.',
+        flags: MessageFlags.Ephemeral,
+      });
+    });
+
+    it('30초가 지나면 다시 게시한다', async () => {
+      await run(makeInteraction());
+      vi.setSystemTime(new Date(OPEN_NOW.getTime() + RECAP_USER_COOLDOWN_MS));
+      const second = makeInteraction();
+
+      await run(second);
+
+      expect(apiClient.getRecapCard).toHaveBeenCalledTimes(2);
+      expect(second.editReply).toHaveBeenCalled();
+    });
+
+    it('기록 없음 · 실패 안내는 쿨다운을 소모하지 않는다', async () => {
+      apiClient.getRecapCard.mockResolvedValueOnce({
+        ok: true,
+        status: 'empty',
+        data: null,
+        summary: null,
+      });
+      await run(makeInteraction());
+      apiClient.getRecapCard.mockRejectedValueOnce(new Error('network down'));
+      await run(makeInteraction());
+      const third = makeInteraction();
+
+      await run(third);
+
+      expect(apiClient.getRecapCard).toHaveBeenCalledTimes(3);
+      expect(third.editReply).toHaveBeenCalled();
+    });
+
+    it('창 밖 안내는 쿨다운 판정보다 먼저다(창 밖에서는 쿨다운 문구가 나오지 않는다)', async () => {
+      await run(makeInteraction());
+      vi.setSystemTime(new Date('2027-01-15T15:00:00.000Z'));
+      const after = makeInteraction();
+
+      await run(after);
+
+      expect(after.reply).toHaveBeenCalledWith({
+        content: '2026 결산은 종료됐어요.',
+        flags: MessageFlags.Ephemeral,
+      });
+    });
+
+    it('같은 실행자의 동시 실행은 1건만 통과하고, 거부는 쿨다운이 아니라 "만드는 중" 안내다(게시 전 슬롯)', async () => {
+      let resolveCard: (value: MeRecapBotResponse) => void = () => undefined;
+      apiClient.getRecapCard.mockReturnValueOnce(
+        new Promise<MeRecapBotResponse>((resolve) => {
+          resolveCard = resolve;
+        }),
+      );
+      const first = run(makeInteraction());
+      const second = makeInteraction();
+
+      await run(second);
+      resolveCard(readyResponse());
+      await first;
+
+      expect(apiClient.getRecapCard).toHaveBeenCalledTimes(1);
+      expect(second.reply).toHaveBeenCalledWith({
+        content: '결산 카드를 만드는 중이에요. 잠시 뒤 다시 시도해 주세요.',
+        flags: MessageFlags.Ephemeral,
+      });
+    });
+
+    it('쿨다운은 서버별로 센다 — 다른 서버의 결산은 막지 않는다', async () => {
+      await run(makeInteraction());
+      const otherGuild = makeInteraction();
+      (otherGuild as unknown as { guildId: string }).guildId = 'guild-2';
+
+      await run(otherGuild);
+
+      expect(apiClient.getRecapCard).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('buildRecapCommandHint (ONYU-458 N4 — 창 안에서만)', () => {
+    it.each([
+      ['ko', '/결산'],
+      ['en', '/recap'],
+      ['es', '/recap'],
+      ['pt', '/recap'],
+      ['ja', '/recap'],
+    ])('%s 문구는 평문 커맨드 이름 %s 를 담는다', (locale, name) => {
+      expect(buildRecapCommandHint(i18n, locale, OPEN_NOW)).toContain(name);
+    });
+
+    it('창 밖이면 null 이다', () => {
+      expect(buildRecapCommandHint(i18n, 'ko', new Date('2026-12-14T14:59:59.999Z'))).toBeNull();
+      expect(buildRecapCommandHint(i18n, 'ko', new Date('2027-01-15T15:00:00.000Z'))).toBeNull();
     });
   });
 

@@ -1,6 +1,7 @@
 import { On } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotApiClientService, type GuildLifecycleEventDto } from '@onyu/bot-api-client';
+import { getErrorMessage } from '@onyu/shared';
 import type { Guild } from 'discord.js';
 
 /**
@@ -38,7 +39,7 @@ export class BotGuildLifecycleHandler {
       return guild.members.me?.permissions.bitfield.toString();
     } catch (err: unknown) {
       this.logger.warn(
-        `[BOT] permissionsSnapshot read failed: guild=${guild.id} err=${err instanceof Error ? err.message : String(err)}`,
+        `[BOT] permissionsSnapshot read failed: guild=${guild.id} err=${getErrorMessage(err)}`,
       );
       return undefined;
     }

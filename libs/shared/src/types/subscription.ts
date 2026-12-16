@@ -128,6 +128,13 @@ export interface EntitlementSnapshot {
    */
   cancelAtPeriodEnd?: boolean | null;
   /**
+   * ONYU-478 해지 예약의 재개 가능 여부(표시 전용 — Creem 원장 행의 저장된 결제사 상태 기준). `true` = 아직 재개할 수 있는
+   * 해지 예약, `false` = 해지 예약이 아니거나 이미 해지가 확정됐거나 상태를 알 수 없음 · 인앱 재개가 없는 결제 출처(Paddle),
+   * `null` = 해당 없음(유효 행 없음·비결제 출처). 롤아웃 구간의 구 API 응답 대비로 optional — 웹은 **명시적 `false` 일 때만**
+   * 「구독 이어가기」 를 숨긴다(필드 없음 · null 은 종전처럼 버튼을 내고 서버 `decideManageAction` 이 다시 판정한다).
+   */
+  cancelResumable?: boolean | null;
+  /**
    * U11 대표 행 출처(M23 — 만료 배너 판정용, 표시 전용·판정 무관). 유효 행 없음 = null.
    * 롤아웃 구간의 구 API 응답 대비로 optional(웹은 필드 없음을 허용한다).
    */
@@ -399,6 +406,11 @@ export interface PaidGuildSubscriptionItem {
   endsAt: string;
   graceUntil: string | null;
   cancelAtPeriodEnd: boolean;
+  /**
+   * ONYU-478 — 해지 예약이 아직 재개 가능한지(저장된 결제사 상태 기준). 해지 확정 · 상태 불명이면 false.
+   * 서버는 항상 채운다 — 웹은 필드가 없는 구 응답을 재개 가능으로 본다(명시적 false 만 숨김).
+   */
+  cancelResumable: boolean;
 }
 
 export interface PaidGuildSubscriptionListResponse {
