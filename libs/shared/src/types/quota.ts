@@ -19,13 +19,13 @@ export type MeQuotaResponse = MeQuotaItem[];
 
 /** 서버진단 화면용 길드 스코프 쿼터 1건 (GET .../voice-analytics/quota 응답 요소, F-GEMINI-015) */
 export interface GuildQuotaItem extends QuotaItemBase {
-  scope: 'ai-insight' | 'health-diagnosis';
+  scope: 'ai-insight';
   /**
-   * 쿨다운 남은 초. `null` = 해당 scope 에 쿨다운 개념이 없음(health-diagnosis).
+   * 쿨다운 남은 초. `null` = 해당 scope 에 쿨다운 개념이 없음.
    * `0` = 쿨다운 종료(즉시 가능). 둘을 절대 혼동하지 않는다.
    */
   cooldownRemainingSeconds: number | null;
-  /** ai-insight 수동 생성 캡(F-SUB-031·033). 플래그 off · health-diagnosis 는 null */
+  /** ai-insight 수동 생성 캡(F-SUB-031·033). 플래그 off 는 null */
   manualCap?: { period: 'month' | 'day'; used: number; limit: number; resetAt: string } | null;
 }
 

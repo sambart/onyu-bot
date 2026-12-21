@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/sambart/onyu-bot/actions/workflows/ci.yml/badge.svg)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![NestJS](https://img.shields.io/badge/NestJS-10-E0234E?logo=nestjs&logoColor=white)
+![NestJS](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white)
 ![discord.js](https://img.shields.io/badge/discord.js-14-5865F2?logo=discord&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green)
@@ -10,14 +10,14 @@
 **🌐 라이브 서비스: [onyu.dev](https://onyu.dev)** — 봇 초대와 웹 대시보드는 사이트에서 이용할 수 있습니다.
 
 디스코드 서버의 음성 채널 활동을 실시간 추적하고, 레벨·랭킹·프로필 카드, 친구·궁합 카드,
-Gemini 기반 AI 관리 도우미, 신규사용자 온보딩, 자동 음성채널, 고정 메시지, 역할 패널 등을 제공하는
+Gemini 기반 AI 관리 도우미와 서버 구조 설계, 신규사용자 온보딩, 자동 음성채널, 고정 메시지, 역할 패널 등을 제공하는
 다목적 디스코드 봇의 **클라이언트(봇 프로세스) 코드**입니다.
 
 | 항목 | 내용 |
 |---|---|
 | 역할 | 1인 개발 — 기획 · 설계 · 구현 · 운영 · 배포 전 과정 |
-| 기간 | 2024-11 ~ 현재 (라이브 운영 중, 2026-11 기준 v1.89) |
-| 원본 | private 모노레포 `sambart/onyu` (api · bot · web 3앱) — 커밋 3,600+ · 릴리즈 태그 160+ |
+| 기간 | 2024-11 ~ 현재 (라이브 운영 중, 2026-12 기준 v1.110) |
+| 원본 | private 모노레포 `sambart/onyu` (api · bot · web 3앱) — 커밋 7,000+ · 릴리즈 태그 180+ |
 | 이 리포 | 그중 **bot 앱 + 공유 라이브러리**를 자동 추출한 **읽기 전용 미러** (2026-07 ~) |
 
 > **이 레포는 Bot 클라이언트 코드만 포함합니다.** 비즈니스 로직(DB, AI 분석, 웹 대시보드 API 등)은
@@ -59,6 +59,7 @@ Bot은 **얇은 클라이언트(thin client)** 로 설계되어 있습니다 —
 - **프로필 카드** — 레벨 · 음성 활동 · 뱃지 컬렉션 · 연말 결산 4종 뷰(`/미`)
 - **친구 · 궁합 카드** — 함께 접속한 시간 기반 베스트 프렌드 TOP(`/친한친구`), 오늘의 랜덤 궁합(`/궁합`)
 - **AI 관리 도우미** — 관리자가 자연어로 서버 설정·활동 분석을 질의(`/관리도우미`, Gemini)
+- **AI 서버 구조 설계** — 채널·역할 구성안을 웹 대시보드에서 미리 보고, 관리자가 승인한 것만 적용·되돌리기 (설계와 적용은 API 서버가 담당)
 - **신규사용자 온보딩** — 입장 감지, 환영 메시지, 미션 추적, 신입 기간 만료 시 역할 정리
 - **자동 음성채널 생성** — 트리거 채널 입장 → 버튼 선택 → 확정방 생성·이동, 전원 퇴장 시 자동 삭제
 - **고정 메시지(Sticky Message)** — 채널 최하단 메시지 고정 (디바운스 재게시, 웹 대시보드 연동)
@@ -75,6 +76,7 @@ Bot은 **얇은 클라이언트(thin client)** 로 설계되어 있습니다 —
 | 커맨드 | 설명 |
 |---|---|
 | `/me` (`/미`), `/profile` (`/프로필`) | 프로필 카드 — 보기 옵션: 레벨(기본) · 음성 · 결산 · 뱃지 |
+| `/recap` (`/결산`) | 연말 결산 카드 (12월 15일 ~ 1월 15일에만 등록) |
 | `/rank` (`/랭크`) | 내 또는 다른 멤버의 레벨 랭크 카드 |
 | `/leaderboard` (`/랭킹`) | 서버 레벨 리더보드 (페이지 옵션) |
 | `/best-friend` (`/친한친구`) | 함께 접속한 시간 기반 베스트 프렌드 TOP 카드 (상대 지정 시 1:1 케미) |
@@ -92,7 +94,7 @@ Bot은 **얇은 클라이언트(thin client)** 로 설계되어 있습니다 —
   인터랙션 locale 기반 해석, 커맨드 이름·설명·옵션까지 현지화. 로케일 커버리지는 테스트로 강제
 - **커스텀 ESLint 룰 2종** — 로케일 리터럴 분기(`=== 'ko'`)·하드코딩 한글 금지([`eslint.i18n-rules.mjs`](eslint.i18n-rules.mjs)),
   길드 소속 검증을 거치지 않은 채널 메시지 전송 금지([`eslint.discord-rules.mjs`](eslint.discord-rules.mjs)) — 리뷰에서 반복 발견된 결함을 정적 검사로 차단
-- **테스트**: vitest — spec 파일 80+, 테스트 코드 약 2.0만 줄(소스 약 1.8만 줄). 이 리포의 CI 가 push 마다 lint · tsc · test · build 를 실행
+- **테스트**: vitest — spec 파일 100+, 테스트 코드 약 2.8만 줄(소스 약 2.6만 줄). 이 리포의 CI 가 push 마다 lint · tsc · test · build 를 실행
 - **복원력**: API 호출 실패 로그 표준화(토큰·헤더 미포함), 메시지 전달 지터 재시도, 스케줄러 예외 흡수 후 다음 주기 자연 복구
 - **관측성**: pino 구조화 로깅(nestjs-pino) · prom-client `/metrics` · `/health`, `/health/liveness` · Sentry
 - **스케줄러 3종**: 동시접속 스냅샷(60초) · 헬스 스냅샷 push(30초, API 측 TTL 이 dead-man switch) · 봇 디렉터리 서버 수 보고(30분)
@@ -137,7 +139,7 @@ docker compose up -d
 
 ```
 apps/bot/src/
-├── command/            # 슬래시 커맨드 11종 (프로필·랭크·리더보드·친구·궁합·관리도우미·고정메세지·도움말·버전)
+├── command/            # 슬래시 커맨드 12종 (프로필·결산·랭크·리더보드·친구·궁합·관리도우미·고정메세지·도움말·버전)
 ├── event/              # Discord 이벤트 핸들러 — 음성·자동방·신규사용자·레벨·메시지 집계·역할 패널·접두사·고정메세지 등 14 도메인
 ├── scheduler/          # 동시접속 스냅샷 · 헬스 스냅샷 · 디렉터리 통계
 ├── monitoring/         # health / liveness / Prometheus 메트릭

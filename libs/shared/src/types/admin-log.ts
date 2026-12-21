@@ -52,7 +52,6 @@ export type InactiveRoleHierarchyTarget = 'inactive_role' | 'remove_role';
  */
 export type AdminLogQuotaScope =
   | 'ai-insight'
-  | 'health-diagnosis'
   | 'best-friend'
   | 'weekly-report'
   | 'me-ment'
