@@ -2,6 +2,7 @@
 // docs/specs/endpoint-spec/admin-assist.md §2-2·§4-2·§5-2·§2A 정본
 
 import type { AdminAssistExecutableActionId } from '../constants/admin-assist';
+import type { SERVER_BUILD_ROLE_LINT_EVERYONE_WARN_KEYS } from '../constants/admin-assist-server-build';
 import type { SupportedLocale } from '../constants/locale';
 import type { QuotaItemBase } from './quota';
 
@@ -365,6 +366,12 @@ export interface MemberActivityMetrics {
   inactiveGrade: 'FULLY_INACTIVE' | 'LOW_ACTIVE' | 'DECLINING' | null;
 }
 
+/** Q8 룰 ① 이 보는 `@everyone` 위험 권한 9종 — discord.js `PermissionFlagsBits` 키(warn 7 + info 2) */
+export type AdminAssistEveryoneRiskyPermissionKey =
+  | (typeof SERVER_BUILD_ROLE_LINT_EVERYONE_WARN_KEYS)[number]
+  | 'MentionEveryone'
+  | 'ManageMessages';
+
 /** Q8 — F-025. 권한 판정은 100% 서버 결정론, LLM은 정렬·서술만 */
 export interface StructureLintMetrics {
   findings: Array<{
@@ -380,6 +387,11 @@ export interface StructureLintMetrics {
     count: number;
     /** 대상은 역할·채널뿐 — 개인(멤버)은 대상이 되지 않는다. 룰당 상한 20건 */
     subjects: Array<{ type: 'role' | 'channel'; id: string; name: string | null }>;
+    /**
+     * 룰 ① 에만 실린다 — `@everyone` 에 실제로 켜져 있는 위험 권한(ONYU-519). 옵셔널 — 이 필드 도입 전 이력
+     * 응답에는 없다. 해석 LLM 입력에는 싣지 않는다(처리방침 전송 범위 밖).
+     */
+    permissionKeys?: AdminAssistEveryoneRiskyPermissionKey[];
   }>;
   summary: {
     roleCount: number;

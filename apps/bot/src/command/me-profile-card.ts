@@ -4,7 +4,7 @@ import type {
   MeProfileCardSummary,
   MeProfileResponse,
 } from '@onyu/bot-api-client';
-import { ME_CARD_PERIOD_MAX_DAYS, toDurationParts } from '@onyu/shared';
+import { buildMyPageEntryQuery, ME_CARD_PERIOD_MAX_DAYS, toDurationParts } from '@onyu/shared';
 import {
   ActionRowBuilder,
   AttachmentBuilder,
@@ -69,7 +69,10 @@ export function buildProfileButtonRow(
     .setStyle(ButtonStyle.Link)
     // 뱃지·레벨(성장) 맥락 카드이므로 /my/growth로 연결한다 — 구 경로 /my/voice는
     // next.config.mjs 리다이렉트로 /my/activity(음성 통계 탭)에 떨어져 뱃지 상세와 무관해진다.
-    .setURL(`${webUrl}/my/growth?guildId=${guildId}`);
+    // `from=me-card` — 버튼 경유 도착을 접근 로그로 센다(ONYU-504). 마이페이지가 도착 뒤 주소에서 지운다.
+    .setURL(
+      `${webUrl}/my/growth?guildId=${encodeURIComponent(guildId)}&${buildMyPageEntryQuery('me-card')}`,
+    );
 
   if (!hasData) {
     return new ActionRowBuilder<ButtonBuilder>().addComponents(linkButton);

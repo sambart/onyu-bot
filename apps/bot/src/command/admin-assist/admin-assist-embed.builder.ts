@@ -12,6 +12,7 @@ import type {
   AdminAssistRecommendation,
   AdminAssistRecommendResponse,
   AdminAssistScreenGuide,
+  StructureLintMetrics,
 } from '@onyu/shared';
 import {
   BRAND_INT,
@@ -74,6 +75,14 @@ const FACT_NOTE_I18N_KEY = {
   tier_auri: 'commands.adminAssistFactNoteTierAuri',
   audience_member: 'commands.adminAssistFactNoteAudienceMember',
 } as const satisfies Record<AdminAssistFactNoteCode, string>;
+/** 구조 점검 규칙 → 봇 i18n 키. 규칙 키 원문을 사용자에게 보이지 않는다(ONYU-519) */
+const LINT_RULE_I18N_KEY: Record<StructureLintMetrics['findings'][number]['rule'], string> = {
+  everyoneRiskyPermission: 'commands.adminAssistLintRuleEveryoneRiskyPermission',
+  emptyRole: 'commands.adminAssistLintRuleEmptyRole',
+  inactiveChannel: 'commands.adminAssistLintRuleInactiveChannel',
+  lowActiveChannelRatio: 'commands.adminAssistLintRuleLowActiveChannelRatio',
+  hoistOveruse: 'commands.adminAssistLintRuleHoistOveruse',
+};
 /** 미검증 파라미터 값 표시 — removeUnvalidatedParameterField 가 같은 상수로 판정한다 */
 const PARAMETER_EMPTY_VALUE = '—';
 
@@ -380,7 +389,7 @@ function applyAnalysis(
 
   embed.setTitle(analysis.title);
 
-  const metricLines = formatAnalysisMetrics(analysis);
+  const metricLines = formatAnalysisMetrics(analysis, context);
   if (metricLines.length > 0) {
     embed.addFields({ name: analysis.title, value: truncateField(metricLines.join('\n')) });
   }
@@ -635,7 +644,10 @@ function formatParameters(parameters: AdminAssistParameter[]): string {
 }
 
 /** `AdminAssistAnalysis` 5종 레시피별 수치 요약 라인(F-005 — LLM 미개입 사전계산값 그대로 표시) */
-function formatAnalysisMetrics(analysis: AdminAssistAnalysis): string[] {
+function formatAnalysisMetrics(
+  analysis: AdminAssistAnalysis,
+  context: AdminAssistEmbedContext,
+): string[] {
   switch (analysis.recipe) {
     case 'analytics.activityTrend': {
       const { current, deltaPercent } = analysis.metrics;
@@ -666,7 +678,7 @@ function formatAnalysisMetrics(analysis: AdminAssistAnalysis): string[] {
         `🏷️ ${summary.roleCount} roles · #️⃣ ${summary.channelCount} channels (${activeText} active)`,
         ...analysis.metrics.findings
           .slice(0, MAX_BULLET_LINES)
-          .map((f) => `• ${f.rule}: ${f.count}`),
+          .map((f) => `• ${formatLintRule(f.rule, context)}: ${f.count}`),
       ];
     }
     case 'analytics.newMemberCohort': {
@@ -680,6 +692,14 @@ function formatAnalysisMetrics(analysis: AdminAssistAnalysis): string[] {
     default:
       return [];
   }
+}
+
+/** 점검 규칙 이름 — 봇이 모르는 규칙(BE/봇 버전 스큐)은 내부 키 대신 "—" 로 둔다 */
+function formatLintRule(rule: string, context: AdminAssistEmbedContext): string {
+  // as: 응답은 런타임 JSON 이라 봇이 모르는 규칙 문자열이 올 수 있다 — 조회 실패를 undefined 로 드러내려고 넓힌다
+  // as: 응답은 런타임 JSON 이라 봇이 모르는 규칙 문자열이 올 수 있다 — 조회 실패를 undefined 로 드러내려고 넓힌다
+  const key = (LINT_RULE_I18N_KEY as Readonly<Record<string, string | undefined>>)[rule];
+  return key === undefined ? PARAMETER_EMPTY_VALUE : context.i18n.t(context.locale, key);
 }
 
 function formatMinutes(seconds: number): string {

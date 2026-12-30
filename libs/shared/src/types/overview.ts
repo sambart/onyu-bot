@@ -1,3 +1,5 @@
+import type { AutomationActivityFeature } from './usage-analytics';
+
 export interface GuildOverviewResponse {
   totalMemberCount: number;
   todayVoiceTotalSec: number;
@@ -166,7 +168,34 @@ export interface FirstValueResponse {
   counts: { voiceMinutes: number; messageCount: number; autoActionCount: number } | null;
   /** 켜진 도메인만, §2-3 고정 순서. 켜진 도메인이 없으면 빈 배열 */
   forecasts: FirstValueForecast[];
+  /** F-WEB-055 (ONYU-506) — 개요 「그동안 쌓인 것」 블록 노출 여부 = 설치 8 ~ 37일 창 안 ∧
+   *  설치 ~ 지금 음성 합계 > 0. 수치는 이 값이 true 일 때만 `GET overview/settled-activity` 로 받는다 */
+  isSettledBlockVisible: boolean;
   /** 서버 계산 기준 시각(ISO). 클라이언트 "진행 중" 표시·디버깅용 */
+  generatedAt: string;
+}
+
+/** F-WEB-055 (ONYU-506) — 설치 ~ 지금 누적치. 첫 24시간 누적치(`FirstValueResponse.counts`)와 같은 세 합계 */
+export interface SettledActivityCounts {
+  voiceMinutes: number;
+  messageCount: number;
+  autoActionCount: number;
+}
+
+/**
+ * F-WEB-055 (ONYU-506) — GET /api/guilds/{guildId}/overview/settled-activity.
+ * 개요 「그동안 쌓인 것」 블록 수치. 웹은 블록이 보일 때만 부른다 — 이 조회의 고유 길드 수가 노출 지표다(M-91).
+ */
+export interface SettledActivityResponse {
+  /** `FirstValueResponse.isSettledBlockVisible` 과 같은 판정. false 면 counts 는 null */
+  isVisible: boolean;
+  /** 설치 며칠째인지(설치 당일 = 1). 합류 기록이 없으면 null */
+  dayNumber: number | null;
+  /** 설치 ~ 지금 누적치. 창 밖 · 집계 실패면 null */
+  counts: SettledActivityCounts | null;
+  /** 주간 리포트를 받고 있는지 = 켜짐 ∧ 채널 지정. false 면 웹이 「주간 리포트로 받아 보기」 를 그린다 */
+  isWeeklyReportReceiving: boolean;
+  /** 서버 계산 기준 시각(ISO) */
   generatedAt: string;
 }
 
@@ -225,3 +254,26 @@ export interface ScheduleStatusItem {
 
 /** F-WEB-045 — GET /api/guilds/{guildId}/overview/schedule-status. 꺼짐·설정 없음 도메인은 제외 */
 export type ScheduleStatusResponse = ScheduleStatusItem[];
+
+/**
+ * F-WEB-056 (ONYU-512) — 설정 화면 헤더 「최근 30일」 한 줄의 기능 1개 값. 길드 단위 합계뿐이다
+ * (멤버 · 채널 식별 없음). 실패 계측은 2026-12-07 부터라 그 전 날짜는 실패 0 으로 읽힌다.
+ */
+export interface AutomationActivitySummary {
+  /** 창 안 성공 동작 합(예: 자동방 = 방 생성 수) */
+  successCount: number;
+  /** 창 안 실패 동작 합(예: 자동방 = 방 생성 실패 수) */
+  failedCount: number;
+  /** 마지막 성공 동작 날짜(YYYYMMDD, KST). 창 안에 없으면 null */
+  lastActiveDate: string | null;
+}
+
+/**
+ * F-WEB-056 (ONYU-512) — GET /api/guilds/{guildId}/overview/automation-activity.
+ * 저장된 설정이 없는 기능은 null(웹은 줄을 그리지 않는다). 키는 `AUTOMATION_ACTIVITY_FEATURES` 와 같다.
+ */
+export interface AutomationActivityResponse {
+  /** 창 길이(일) — 오늘(KST) 포함 */
+  windowDays: number;
+  features: Record<AutomationActivityFeature, AutomationActivitySummary | null>;
+}

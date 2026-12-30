@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { BotI18nService } from '../common/application/bot-i18n.service';
 import {
+  buildProfileButtonRow,
   buildProfileCardReply,
   buildProfileStatsLine,
   shouldNotifyLockedPeriod,
@@ -105,5 +106,23 @@ describe('shouldNotifyLockedPeriod — 잠긴 카드 기간 안내 판정(ONYU-3
 
   it('요청이 적용보다 작으면(비정상 응답) 안내하지 않는다', () => {
     expect(shouldNotifyLockedPeriod(15, 30)).toBe(false);
+  });
+});
+
+describe('buildProfileButtonRow — 진입 출처 값(ONYU-504)', () => {
+  it('마이페이지 링크 버튼 주소에 성장 탭 · 서버 · from=me-card 가 붙는다(문구는 그대로)', () => {
+    const i18n = new BotI18nService();
+    i18n.onModuleInit();
+
+    for (const hasData of [true, false]) {
+      const row = buildProfileButtonRow({ i18n, locale: 'ko', guildId: 'guild-1', hasData });
+      const link = row.components[0].toJSON() as { url?: string; label?: string };
+      const url = new URL(link.url ?? '');
+
+      expect(url.pathname).toBe('/my/growth');
+      expect(url.searchParams.get('guildId')).toBe('guild-1');
+      expect(url.searchParams.get('from')).toBe('me-card');
+      expect(link.label).toBe(i18n.t('ko', 'commands.meButtonLabel'));
+    }
   });
 });

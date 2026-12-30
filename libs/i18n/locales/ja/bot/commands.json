@@ -109,7 +109,7 @@
   "helpCompatAdminNote": "🛠️ /shipはDiscordのサーバー設定→連携サービス→Onyuからロールやチャンネルごとに制限したり、オフにしたりできます。",
   "adminAssistQuotaExhausted": "本日の利用上限に達しました。明日再度お試しください。",
   "adminAssistError": "リクエストの処理中にエラーが発生しました。しばらくしてからもう一度お試しください。",
-  "adminAssistUnsupportedLanguageNotice": "管理アシスタントは現在日本語と英語のみに対応しているため、どちらかの言語で質問してください。",
+  "adminAssistUnsupportedLanguageNotice": "管理アシスタントは言語設定（韓国語、英語、ポルトガル語、日本語）に合わせて回答するため、他の対応言語で回答を受け取るには言語設定を変更してください。",
   "adminAssistCapabilityHint": "一度に1つずつ質問してください。設定のおすすめ、アクティビティの分析、お知らせのドラフト作成に対応しています。例: 新人期間を14日に設定して",
   "adminAssistAiNotice": "この回答はAIによって作成されたため、誤りが含まれている場合があります。",
   "adminAssistApplyOnWebHint": "この変更はウェブダッシュボードのアシスタントから確認して適用できます。",
@@ -119,6 +119,11 @@
   "adminAssistDeterministicCandidates": "お探しの機能がこれである場合は、これらの文のいずれかを使用してもう一度質問してください。",
   "adminAssistPartialNotice": "解釈の生成に失敗しましたが、数値は正常に計算されました。",
   "adminAssistNoComparableData": "比較する以前のアクティビティデータがまだありません。ボットがサーバーに参加した後にアクティビティが蓄積されるため、少し経ってからもう一度質問してください。",
+  "adminAssistLintRuleEveryoneRiskyPermission": "@everyoneに危険な権限があります",
+  "adminAssistLintRuleEmptyRole": "メンバーがいないロール",
+  "adminAssistLintRuleInactiveChannel": "非アクティブなチャンネル",
+  "adminAssistLintRuleLowActiveChannelRatio": "アクティブチャンネルの割合が低い",
+  "adminAssistLintRuleHoistOveruse": "表示ロールが多すぎます",
   "adminAssistFollowUpsLabel": "こんな質問もおすすめ",
   "adminAssistDashboardLink": "🔗 ダッシュボードで詳細を見る: {url}",
   "adminAssistPublishHint": "ダッシュボードから公開する",
@@ -128,7 +133,11 @@
   "adminAssistDiagnosisLabel": "現在のサーバー状態",
   "adminAssistScreenStepsLabel": "確認場所",
   "adminAssistScreenNotesLabel": "注意事項",
+  "adminAssistFactGuidanceLabel": "ご質問の内容",
   "adminAssistScreenRedirectLabel": "メンバー名を教えていただければ分析できます。現在はこの画面で確認できます",
   "adminAssistDiagnosisUnavailable": "現在の状態を確認できませんでした。以下の項目を直接ご確認ください。",
-  "adminAssistGuideLink": "📖 ガイド: {url}"
+  "adminAssistGuideLink": "📖 ガイド: {url}",
+  "adminAssistFactNoteTierServerPro": "この機能はOnyu Server Proで利用できます",
+  "adminAssistFactNoteTierAuri": "この機能はOnyu Auriで利用できます",
+  "adminAssistFactNoteAudienceMember": "この機能はサーバーメンバーも閲覧できます"
 }

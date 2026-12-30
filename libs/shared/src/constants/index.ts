@@ -13,6 +13,7 @@ export * from './level-announce-defaults';
 export * from './level-defaults';
 export * from './locale';
 export * from './message-codes';
+export * from './my-page-entry';
 export * from './newbie-defaults';
 export * from './newbie-template-defaults';
 export * from './report-actions';

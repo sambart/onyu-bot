@@ -1,3 +1,4 @@
+import type { SERVER_BUILD_PENDING_WIRING_TARGETS } from '../constants/admin-assist-server-build';
 import type { Tier1Locale } from '../constants/locale';
 import type { QuotaItemBase } from './quota';
 
@@ -839,6 +840,19 @@ export interface ServerBuildWiringSuggestion {
   isConfigured?: true;
   /** 이 빌드가 설정까지 저장했고 되돌려지지 않았다(ONYU-389) — 아니면 필드 생략. 있으면 `settingsLink` 에 `?mode=instant` 가 없다 */
   isLinkedByBuild?: true;
+}
+
+/** E26 안내 1건 — 만들었지만 아직 Onyu 기능에 연결되지 않은 채널(F-216). Discord ID 없음(F-158). */
+export interface ServerBuildPendingWiringItem extends Pick<
+  ServerBuildWiringSuggestion,
+  'channelName' | 'settingsLink'
+> {
+  target: (typeof SERVER_BUILD_PENDING_WIRING_TARGETS)[number];
+}
+
+/** E26 응답 — 요청자 본인의 빌드만 본다. */
+export interface ServerBuildPendingWiringResponse {
+  items: ServerBuildPendingWiringItem[];
 }
 
 /** E24 응답 — 설정 화면 미리 채우기(F-213). 채널 ID 가 나가는 유일한 배선 응답이다. */

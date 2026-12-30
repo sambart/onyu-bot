@@ -224,6 +224,23 @@ describe('BestFriendCommand', () => {
     });
   });
 
+  it('무옵션 경로의 마이페이지 링크 버튼 주소에 친구 탭 · 서버 · 기간 · from=best-friend 가 붙는다(ONYU-504)', async () => {
+    const interaction = makeInteraction();
+    apiClient.getMyBestFriends.mockResolvedValue(bestFriendResponse({ ok: false, data: null }));
+
+    await command.onBestFriend(interaction, new BestFriendCommandDto());
+
+    const call = (interaction.editReply as Mock).mock.calls[0][0] as {
+      components: Array<{ components: Array<{ toJSON: () => Record<string, unknown> }> }>;
+    };
+    const link = call.components[0].components[0].toJSON() as { url?: string };
+    const url = new URL(link.url ?? '');
+    expect(url.pathname).toBe('/my/friends');
+    expect(url.searchParams.get('guildId')).toBe(GUILD_ID);
+    expect(url.searchParams.get('days')).not.toBeNull();
+    expect(url.searchParams.get('from')).toBe('best-friend');
+  });
+
   it('무옵션 경로의 API ok:false 동작은 기존과 동일하게 링크 버튼을 유지한다(회귀 없음)', async () => {
     const interaction = makeInteraction();
     apiClient.getMyBestFriends.mockResolvedValue(bestFriendResponse({ ok: false, data: null }));

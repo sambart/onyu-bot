@@ -141,8 +141,16 @@ export const MESSAGE_CODE = {
   ERR_WEEKLY_REPORT_NO_CHANNEL: 'ERR_WEEKLY_REPORT_NO_CHANNEL',
   /** 수동 발송 쿨다운 중(429). params: { nextAvailableAt } + retryAfterSeconds */
   ERR_WEEKLY_REPORT_MANUAL_COOLDOWN: 'ERR_WEEKLY_REPORT_MANUAL_COOLDOWN',
-  /** 쿨다운 저장소(Redis) 불가로 수동 발송 불가(503). params 없음 */
+  /** 쿨다운 · 락 저장소(Redis) 불가로 수동 발송 불가(503) — 월간 1회 게시(ONYU-528)도 쓴다. params 없음 */
   ERR_WEEKLY_REPORT_MANUAL_UNAVAILABLE: 'ERR_WEEKLY_REPORT_MANUAL_UNAVAILABLE',
+
+  // ── 월간 서버 리포트 직전 완료 월 1회 게시 (ONYU-528) ──
+  /** 꺼짐 · 채널 없음 · 정기 게시가 남음 · 집계 여유 구간 · 기록이나 활동 없음(409). params 없음 */
+  ERR_MONTHLY_REPORT_POST_NOT_ELIGIBLE: 'ERR_MONTHLY_REPORT_POST_NOT_ELIGIBLE',
+  /** 그 달 월간 이력이 이미 있음 — 성공 · 실패 무관(409). params 없음 */
+  ERR_MONTHLY_REPORT_POST_ALREADY_RECORDED: 'ERR_MONTHLY_REPORT_POST_ALREADY_RECORDED',
+  /** 같은 길드의 게시가 진행 중(409). params 없음 */
+  ERR_MONTHLY_REPORT_POST_IN_PROGRESS: 'ERR_MONTHLY_REPORT_POST_IN_PROGRESS',
 
   // ── 길드 멤버십 가드 (JwtGuildMembershipGuard, i18n 잔여 감사 §7-10 권한 403 코드화) ──
   /**

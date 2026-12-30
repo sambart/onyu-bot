@@ -109,7 +109,7 @@
   "helpCompatAdminNote": "🛠️ Você pode restringir /ship por cargo ou canal, ou desativá-lo em Configurações do Servidor do Discord → Integrações → Onyu.",
   "adminAssistQuotaExhausted": "Você atingiu o limite de uso de hoje. Tente novamente amanhã.",
   "adminAssistError": "Algo deu errado ao processar sua solicitação. Tente novamente em breve.",
-  "adminAssistUnsupportedLanguageNotice": "O assistente de administração atualmente só oferece suporte a coreano e inglês, então pergunte em um desses idiomas.",
+  "adminAssistUnsupportedLanguageNotice": "O assistente de administração responde no seu idioma configurado (coreano, inglês, português ou japonês), então altere a sua configuração de idioma para obter respostas em outro idioma suportado.",
   "adminAssistCapabilityHint": "Pergunte uma coisa de cada vez — posso recomendar configurações, analisar a atividade ou redigir rascunhos de anúncios. Exemplo: Definir o período de novato para 14 dias",
   "adminAssistAiNotice": "Esta resposta foi escrita por IA e pode conter erros.",
   "adminAssistApplyOnWebHint": "Você pode revisar e aplicar esta alteração do assistente no painel web.",
@@ -119,6 +119,11 @@
   "adminAssistDeterministicCandidates": "Se este foi o recurso que você quis dizer, pergunte novamente com uma destas frases.",
   "adminAssistPartialNotice": "Não foi possível gerar a interpretação, mas os números foram calculados com sucesso.",
   "adminAssistNoComparableData": "Ainda não há dados de atividade anteriores para comparar. A atividade é coletada depois que o bot entra no servidor, então pergunte novamente um pouco mais tarde.",
+  "adminAssistLintRuleEveryoneRiskyPermission": "@everyone tem permissões arriscadas",
+  "adminAssistLintRuleEmptyRole": "Cargos sem membros",
+  "adminAssistLintRuleInactiveChannel": "Canais inativos",
+  "adminAssistLintRuleLowActiveChannelRatio": "Baixa proporção de canais ativos",
+  "adminAssistLintRuleHoistOveruse": "Muitos cargos exibidos separadamente",
   "adminAssistFollowUpsLabel": "Você também poderia perguntar",
   "adminAssistDashboardLink": "🔗 Veja mais no painel: {url}",
   "adminAssistPublishHint": "Publique isso a partir do painel",
@@ -128,7 +133,11 @@
   "adminAssistDiagnosisLabel": "Status atual do servidor",
   "adminAssistScreenStepsLabel": "Onde encontrar",
   "adminAssistScreenNotesLabel": "Bom saber",
+  "adminAssistFactGuidanceLabel": "Sobre a sua pergunta",
   "adminAssistScreenRedirectLabel": "Me diga o nome de um membro e posso analisá-lo. Por enquanto, você pode conferir nesta tela",
   "adminAssistDiagnosisUnavailable": "Não foi possível verificar o status atual agora. Verifique estes itens você mesmo.",
-  "adminAssistGuideLink": "📖 Guia: {url}"
+  "adminAssistGuideLink": "📖 Guia: {url}",
+  "adminAssistFactNoteTierServerPro": "Este recurso está disponível no Onyu Server Pro",
+  "adminAssistFactNoteTierAuri": "Este recurso está disponível no Onyu Auri",
+  "adminAssistFactNoteAudienceMember": "Os membros do servidor também podem ver este recurso"
 }

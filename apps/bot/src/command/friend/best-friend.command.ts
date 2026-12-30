@@ -3,7 +3,7 @@ import { Command, Handler, InteractionEvent } from '@discord-nestjs/core';
 import { Injectable, Logger } from '@nestjs/common';
 import type { BestFriendCardResponse, DuoChemistryCardResponse } from '@onyu/bot-api-client';
 import { BotApiClientService, isDuoPeerHiddenError } from '@onyu/bot-api-client';
-import { parseLocale } from '@onyu/shared';
+import { buildMyPageEntryQuery, parseLocale } from '@onyu/shared';
 import {
   ActionRowBuilder,
   AttachmentBuilder,
@@ -190,10 +190,13 @@ export class BestFriendCommand {
   private buildLinkButtonRow(guildId: string, locale: string): ActionRowBuilder<ButtonBuilder> {
     const webUrl = getWebUrl();
     // days=PERIOD — 카드(90일 고정) ↔ 마이페이지 진입 뷰 기간 정합 (F-COPRESENCE-019 화이트리스트 7|30|90)
+    // from=best-friend — 버튼 경유 도착을 접근 로그로 센다(ONYU-504). 마이페이지가 도착 뒤 주소에서 지운다.
     const button = new ButtonBuilder()
       .setLabel(this.i18n.t(locale, 'commands.bestFriendButtonLabel'))
       .setStyle(ButtonStyle.Link)
-      .setURL(`${webUrl}/my/friends?guildId=${guildId}&days=${PERIOD}`);
+      .setURL(
+        `${webUrl}/my/friends?guildId=${encodeURIComponent(guildId)}&days=${PERIOD}&${buildMyPageEntryQuery('best-friend')}`,
+      );
 
     return new ActionRowBuilder<ButtonBuilder>().addComponents(button);
   }

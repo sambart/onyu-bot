@@ -170,7 +170,7 @@ export interface OverviewDwellDto {
 
 // ── 설정형 도메인 자동 동작 계측 (AUTO-ACTION, F-USAGE-035~048) ──
 
-/** 자동 동작 도메인 화이트리스트 8종 (F-USAGE-035) — auto_action_daily.domain varchar(20) */
+/** 자동 동작 도메인 화이트리스트 9종 (F-USAGE-035) — auto_action_daily.domain varchar(20) */
 export const AUTO_ACTION_DOMAINS = [
   'sticky-message',
   'status-prefix',
@@ -181,10 +181,13 @@ export const AUTO_ACTION_DOMAINS = [
   'inactive-member',
   // 관리 로그 게시 경로 관측(F-ADMIN-LOG-016, ONYU-72) — 관측 전용 도메인(AUTO_ACTION_TELEMETRY_DOMAINS)
   'admin-log',
+  // 자동방 방장 제어(정원 변경 · 잠금 · 해제) 성공 관측(ONYU-510) — 관측 전용 도메인(AUTO_ACTION_TELEMETRY_DOMAINS).
+  // 20자 = varchar(20) 상한과 같다
+  'auto-channel-control',
 ] as const;
 export type AutoActionDomain = (typeof AUTO_ACTION_DOMAINS)[number];
 
-/** 액션 화이트리스트 25종(도메인 간 재사용 있음) — auto_action_daily.action varchar(24) */
+/** 액션 화이트리스트 28종(도메인 간 재사용 있음) — auto_action_daily.action varchar(24) */
 export const AUTO_ACTION_TYPES = [
   'repost',
   'apply',
@@ -219,13 +222,17 @@ export const AUTO_ACTION_TYPES = [
   'dropped',
   'auto-disabled',
   'send-failed',
+  // 자동방 방장 제어 성공 — 정원 변경 · 잠금 · 해제(2026-12-21, ONYU-510)
+  'limit-changed',
+  'locked',
+  'unlocked',
 ] as const;
 export type AutoActionType = (typeof AUTO_ACTION_TYPES)[number];
 
 /**
- * 도메인별 허용 액션 맵 — 26개 유효 조합의 유일 정본(F-USAGE-035 표).
+ * 도메인별 허용 액션 맵 — 29개 유효 조합의 유일 정본(F-USAGE-035 표).
  * 목록 밖 조합은 AutoActionUsageService.record()가 Redis 미접근 + 경고 로그만 남기고 drop 한다
- * (카디널리티 방어선, F-USAGE-044 — 하루 최대 활성 키 수 = 26 × 활성 길드 수).
+ * (카디널리티 방어선, F-USAGE-044 — 하루 최대 활성 키 수 = 29 × 활성 길드 수).
  */
 export const AUTO_ACTION_ALLOWED: Record<AutoActionDomain, readonly AutoActionType[]> = {
   'sticky-message': ['repost', 'repost-failed'],
@@ -244,20 +251,62 @@ export const AUTO_ACTION_ALLOWED: Record<AutoActionDomain, readonly AutoActionTy
   level: ['role-granted', 'announced'],
   'inactive-member': ['auto-role-added', 'auto-role-removed', 'auto-role-revoked'],
   'admin-log': ['posted', 'dropped', 'auto-disabled', 'send-failed'],
+  'auto-channel-control': ['limit-changed', 'locked', 'unlocked'],
 };
 
 /**
- * 관측 전용 도메인 — 다른 자동 조치의 결과 통지이거나 유실 · 실패 신호라 "Onyu 가 대신 한 일" 합계
- * (주간 리포트 다이제스트 · 첫 가치 카드 · 슈퍼어드민 길드별 자동 동작 합계)에 넣지 않는다(ONYU-72).
- * 넣으면 같은 일을 두 번 세거나(비활동 자동 조치 + 그 요약 게시) DROP 을 성과로 센다.
- * 도메인 × 액션 분포(슈퍼어드민 길드 상세)에는 그대로 보인다.
+ * 관측 전용 도메인 — "Onyu 가 대신 한 일" 합계(주간 리포트 다이제스트 · 첫 가치 카드 · 슈퍼어드민 길드별
+ * 자동 동작 합계)에 넣지 않는다. 도메인 × 액션 분포(슈퍼어드민 길드 상세)에는 그대로 보인다.
+ * - `admin-log`(ONYU-72): 다른 자동 조치의 결과 통지이거나 유실 · 실패 신호다. 넣으면 같은 일을 두 번
+ *   세거나(비활동 자동 조치 + 그 요약 게시) DROP 을 성과로 센다.
+ * - `auto-channel-control`(ONYU-510): 방장이 직접 누른 버튼 결과라 Onyu 가 대신 한 일이 아니다.
+ * 관측 전용 도메인은 API 내부 기록기만 쓴다 — 봇 수집 경로는 조용히 버린다.
  */
 export const AUTO_ACTION_TELEMETRY_DOMAINS = [
   'admin-log',
+  'auto-channel-control',
 ] as const satisfies readonly AutoActionDomain[];
 export type AutoActionTelemetryDomain = (typeof AUTO_ACTION_TELEMETRY_DOMAINS)[number];
 /** 사용자 화면의 "자동 조치" 합계에 들어가는 도메인 */
 export type ReportedAutoActionDomain = Exclude<AutoActionDomain, AutoActionTelemetryDomain>;
+
+/**
+ * 설정 화면 「최근 30일」 한 줄(F-WEB-056 · ONYU-512)이 다루는 자동화 기능 4종 — 값은 도메인 이름 그대로다.
+ * 관측 전용 도메인(`auto-channel-control` 등)은 넣지 않는다 — 자동방의 동작은 방 생성 · 생성 실패뿐이다.
+ */
+export const AUTOMATION_ACTIVITY_FEATURES = [
+  'auto-channel',
+  'role-panel',
+  'sticky-message',
+  'status-prefix',
+] as const satisfies readonly ReportedAutoActionDomain[];
+export type AutomationActivityFeature = (typeof AUTOMATION_ACTIVITY_FEATURES)[number];
+
+/**
+ * 자동화 기능 4종의 성공 · 실패 액션 묶음 — 정본 1곳(ONYU-512). 설정 화면 「최근 30일」 한 줄과
+ * 개요 설정 건강도의 운영 출력 신호(ONYU-293 — 역할 패널은 계측만이라 거기서는 쓰지 않는다)가 같이 쓴다.
+ * 도메인 + 액션 둘 다로 고른다 — `role-granted` 는 레벨 도메인도 쓴다.
+ */
+export const AUTOMATION_OUTPUT_ACTIONS = {
+  'auto-channel': { success: ['channel-created'], failed: ['channel-create-failed'] },
+  'role-panel': { success: ['role-granted', 'role-revoked'], failed: ['role-failed'] },
+  'sticky-message': { success: ['repost'], failed: ['repost-failed'] },
+  'status-prefix': { success: ['apply', 'reset'], failed: ['prefix-failed'] },
+} as const satisfies Record<
+  AutomationActivityFeature,
+  { success: readonly AutoActionType[]; failed: readonly AutoActionType[] }
+>;
+
+/**
+ * 개요 설정 건강도 카드(F-WEB-040)가 출력 신호(실패 · 성공)를 판정하는 자동화 기능 — 역할 패널은 계측만이라 없다(ONYU-293).
+ * 설정 화면 「최근 30일」 한 줄은 이 목록의 기능에만 건강도 카드 링크를 붙인다(ONYU-512).
+ * api `settings-health.service.ts` 의 `OPERATION_OUTPUT_ACTIONS` 도메인과 같아야 한다(스펙이 대조).
+ */
+export const SETTINGS_HEALTH_AUTOMATION_FEATURES = [
+  'auto-channel',
+  'sticky-message',
+  'status-prefix',
+] as const satisfies readonly AutomationActivityFeature[];
 
 /** 사용자 화면 합계에 넣는 도메인인지 — 관측 전용 도메인이면 false */
 export function isReportedAutoActionDomain(

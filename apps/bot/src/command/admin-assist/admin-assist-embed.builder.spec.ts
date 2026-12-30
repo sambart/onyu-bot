@@ -735,6 +735,33 @@ describe('buildAdminAssistEmbed', () => {
     expect(metricField?.value).toContain('59 channels (— active)');
     expect(metricField?.value).not.toContain('(0 active)');
   });
+
+  it('structureLint 점검 규칙은 내부 키가 아니라 이름으로 표시한다(ONYU-519)', () => {
+    const rules = [
+      'everyoneRiskyPermission',
+      'emptyRole',
+      'inactiveChannel',
+      'lowActiveChannelRatio',
+      'hoistOveruse',
+    ] as const;
+    const analysis: AdminAssistAnalysis = {
+      recipe: 'analytics.structureLint',
+      title: '서버 구조 점검',
+      parameters: [],
+      interpretation: '해석',
+      notices: [],
+      metrics: {
+        findings: rules.map((rule) => ({ rule, severity: 'warn', count: 2, subjects: [] })),
+        summary: { roleCount: 3, channelCount: 4, activeChannelCount: 1, roleSyncedAt: null },
+      },
+    };
+
+    const json = buildEmbedJson(makeResponse({ kind: 'recipe', analysis }));
+    const value = json.fields?.find((f) => f.name === '서버 구조 점검')?.value ?? '';
+
+    expect(value).toContain('• 인원 없는 역할: 2');
+    for (const rule of rules) expect(value).not.toMatch(new RegExp(rule, 'i'));
+  });
 });
 
 // ─── C-lite 설명 슬롯(F-094) · (b1) 상태 점검(F-095) ───────────────────────────

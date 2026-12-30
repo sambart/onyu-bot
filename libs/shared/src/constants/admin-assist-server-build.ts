@@ -89,6 +89,12 @@ export const SERVER_BUILD_WIRING_TARGETS = [
   'role_panel_channel',
 ] as const satisfies readonly ServerBuildWiringTarget[];
 
+/** 개요 화면 미연결 안내(F-216) 대상 — API 계산과 웹 파서가 같은 목록을 쓴다 */
+export const SERVER_BUILD_PENDING_WIRING_TARGETS = [
+  'welcome_channel',
+  'weekly_report_channel',
+] as const satisfies readonly ServerBuildWiringTarget[];
+
 /**
  * 선택형 Onyu 기능 블록 id(ONYU-470) — DTO `@IsIn` · 청사진 메타 판독 · 웹 선택지의 단일 소스. 순서 = 화면 표시 순서.
  * 역할 패널은 채널만 만든다(역할은 길드마다 달라 기본값이 없다).
@@ -235,10 +241,12 @@ export const ADMIN_ASSIST_BUILD_TARGET_KINDS = [
 export const SERVER_BUILD_SERVER_TYPES = ['GAME', 'COMMUNITY', 'STUDY', 'MANUAL'] as const;
 
 /**
- * 설계 화면 진입 출처(ONYU-446 · F-ADMIN-ASSIST-178) — 웹 쿼리 `?from=` 의 허용값. 화면 배너에만 쓰고 설계 요청 본문 ·
- * LLM 입력에는 싣지 않는다(출처 클릭은 CTA 계측 `remodel_entry` 가 센다).
+ * 설계 화면 진입 출처 — 웹 쿼리 `?from=` 의 허용값. 화면(안내 · 기능 블록 기본 선택)에만 쓰고 출처 값은 설계 요청 본문 ·
+ * LLM 입력에 싣지 않는다.
+ * - `structure-lint`: 구조 점검 카드(ONYU-446 · F-ADMIN-ASSIST-178) — 클릭은 CTA 계측 `remodel_entry` 가 센다
+ * - `weekly-report`: 시작 가이드 · 주간 리포트 설정의 채널 선택(ONYU-500 · F-ADMIN-ASSIST-215)
  */
-export const SERVER_BUILD_ENTRY_SOURCES = ['structure-lint'] as const;
+export const SERVER_BUILD_ENTRY_SOURCES = ['structure-lint', 'weekly-report'] as const;
 export type ServerBuildEntrySource = (typeof SERVER_BUILD_ENTRY_SOURCES)[number];
 
 /** 청사진 · 미리보기 이름 작성 언어 — 이 밖의 로케일은 `en`. */
